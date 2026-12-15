@@ -34,10 +34,18 @@ appliances. The setup dialogs are available in German and English; the dashboard
 
 ## Einbau
 
-Dieses Repository ist privat, und der Marketplace (früher HACS) installiert nur aus öffentlichen. Darum von Hand: angemeldet mit dem
-eingeladenen Konto auf GitHub „Code“ > „Download ZIP“, daraus den Ordner `custom_components/foxhome` nach `/config/custom_components/`
-kopieren und Home Assistant neu starten. Ein Update geht genauso: den Ordner ersetzen und neu starten. Wäre das Repository öffentlich,
-ginge es auch über den Marketplace (Menü ⋮ > „Benutzerdefinierte Repositories“, Typ „Integration“); dafür liegt `hacs.json` bei.
+Über den Marketplace, der seit Home Assistant 2026.11 eingebaut ist. Am einfachsten mit diesem Link; er öffnet FOXhome im
+Marketplace der eigenen Home Assistant:
+
+[![FOXhome im Marketplace öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=EmmaFox25&repository=FOXhome&category=integration)
+
+Oder von Hand: Einstellungen > Marketplace > „Add from link“ und die Adresse dieses Repositorys eintragen. Für Repositorys außerhalb
+des Katalogs braucht Home Assistant eine Verbindung zu GitHub; ein kostenloses Konto genügt. Dann FOXhome herunterladen und Home
+Assistant neu starten. Neue Fassungen erscheinen als Update unter Einstellungen > Updates; bei Repositorys außerhalb des Katalogs
+fragt Home Assistant etwa alle zwei Tage nach.
+
+Ohne Marketplace: „Code“ > „Download ZIP“, daraus den Ordner `custom_components/foxhome` nach `/config/custom_components/` kopieren
+und Home Assistant neu starten. Ein Update geht genauso: den Ordner ersetzen und neu starten.
 
 Dann: Einstellungen > Geräte & Dienste > „Integration hinzufügen“ > FOXhome. Wie es weitergeht, steht in der
 [Anleitung](docs/anleitung.md).
