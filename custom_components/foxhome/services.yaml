@@ -1,0 +1,307 @@
+# FOXhome, die Dienste: zwei lesende (Zutritte und Prognose-Rueckblick, uebernahme.LESENDE_DIENSTE; sie antworten nur und schalten
+# nichts) und die sieben von FOXdev (uebernahme.GERAETE_DIENSTE; Namen, Felder und Antworten wie bei FOXcores FOXplugs, die Karte ruft
+# sie so). Seit Stufe 3d der Gliederung (11.12.2026) nehmen die sechs Dienste eines Geraets das Geraet "FOXdev <Name>" als Ziel; die
+# Auswahl zeigt nur die Haushaltsgeraete (Modell wie teile.MODELL_HAUSHALTSGERAET). device_key gilt weiter, solange etwas ihn schickt
+# (die Karte bis Stufe 5). Namen und Beschreibungen der Dienste, Felder und Auswahlwerte stehen in translations/ (de, en).
+# Seit Stufe 5c2b (12.12.2026) dazu ladestand_setzen (uebernahme.AUTO_DIENSTE, nur mit dem Auto angemeldet): die Berichtigung des
+# Ladestands von Hand; der Anker von FOXcars Ladestand steht danach auf diesem Wert, mit Quelle "von Hand".
+get_access_log:
+  fields:
+    hours:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 720
+          unit_of_measurement: h
+    limit:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 200
+
+get_solar_forecast_history:
+  fields:
+    start_date:
+      required: true
+      example: "2026-08-01"
+      selector:
+        text:
+    end_date:
+      required: true
+      example: "2026-08-22"
+      selector:
+        text:
+
+set_foxplugs:
+  fields:
+    foxplugs_active:
+      required: false
+      selector:
+        boolean:
+    foxplugs_devices:
+      required: false
+      selector:
+        text:
+    search_window_hours:
+      required: false
+      selector:
+        number:
+          min: 6
+          max: 48
+          unit_of_measurement: h
+    foxplugs_dry_run:
+      required: false
+      selector:
+        boolean:
+
+set_foxplugs_device_override:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    override:
+      required: false
+      selector:
+        select:
+          translation_key: override
+          options:
+            - start
+            - pause
+            - arm
+            - run_now
+    manual_duration_slots_override:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 20
+    enabled:
+      required: false
+      selector:
+        boolean:
+    allow_battery_supply:
+      required: false
+      selector:
+        boolean:
+
+reset_foxplugs_learning:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    programm:
+      required: true
+      selector:
+        text:
+
+set_foxplugs_program:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    programm:
+      required: false
+      selector:
+        text:
+
+foxplugs_befehl:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    befehl:
+      required: true
+      selector:
+        select:
+          translation_key: befehl
+          options:
+            - programm_waehlen
+            - automatik
+            - termin
+            - jetzt
+            - abbrechen
+            - sonne_morgen
+            - trocknen
+            - nicht_trocknen
+    fertig_um:
+      required: false
+      selector:
+        text:
+    programm:
+      required: false
+      selector:
+        text:
+
+set_foxplugs_sperre:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    aktiv:
+      required: true
+      selector:
+        boolean:
+
+foxplugs_programm:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    aktion:
+      required: true
+      selector:
+        select:
+          translation_key: aktion
+          options:
+            - anlegen
+            - aendern
+            - ausblenden
+            - einblenden
+            - loeschen
+            - dauer_uebernehmen
+    programm_id:
+      required: false
+      selector:
+        text:
+    name:
+      required: false
+      selector:
+        text:
+    stellung:
+      required: false
+      selector:
+        text:
+    dauer_min_von:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 334
+          step: 1
+          unit_of_measurement: min
+    dauer_min_bis:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 334
+          step: 1
+          unit_of_measurement: min
+
+foxdev_voreinstellungen:
+  target:
+    device:
+      integration: foxhome
+      model: Haushaltsgerät
+  fields:
+    device_key:
+      required: false
+      advanced: true
+      selector:
+        text:
+    fenster_stunden:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 24
+          step: 0.5
+          unit_of_measurement: h
+          mode: box
+    fruehestens_uhr:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 23
+          step: 1
+          mode: box
+    ruhe_von_uhr:
+      required: false
+      selector:
+        number:
+          min: 12
+          max: 23
+          step: 1
+          mode: box
+    ruhe_bis_uhr:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 12
+          step: 1
+          mode: box
+    anlauf_minuten:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 20
+          step: 1
+          unit_of_measurement: min
+          mode: box
+    umladefrist_minuten:
+      required: false
+      selector:
+        number:
+          min: 10
+          max: 240
+          step: 5
+          unit_of_measurement: min
+          mode: box
+    zuruecksetzen:
+      required: false
+      selector:
+        boolean:
+
+ladestand_setzen:
+  fields:
+    prozent:
+      required: true
+      example: 64
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: box

@@ -1,0 +1,827 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "FOXhome einrichten",
+        "description": "FOXhome führt Netz, Sonne, Speicher, Wallbox und Haushaltsgeräte zusammen und nimmt Viertelstunden und Statuswechsel in /config/.storage/foxhome.db auf. Nach dem Anlegen unter „Neu konfigurieren“ eintragen, was es im Haus einmal gibt (Handys, Netzzähler, Preise), und Speicher, Wallbox und Geräte als Teile hinzufügen. Geschaltet wird nur, was dort eingetragen ist."
+      },
+      "reconfigure": {
+        "title": "FOXhome ändern",
+        "description": "Was es im Haus genau einmal gibt. Alle Felder sind frei: Ohne Handy schickt FOXhome keine Meldungen, ohne Pfad bleiben die Links der Meldungen bei ihrer Vorgabe, ohne eine Entität fehlt nur ihre Größe. Gibt es Speicher, braucht es den Netzzähler. Nach dem Speichern lädt FOXhome neu.",
+        "data": {
+          "handys": "Handys",
+          "dashboard": "Pfad des Dashboards",
+          "netz_w": "Netzleistung",
+          "netz_l1_w": "Netzleistung Phase L1",
+          "netz_l2_w": "Netzleistung Phase L2",
+          "netz_l3_w": "Netzleistung Phase L3",
+          "netz_bezug_kwh": "Zählerstand Bezug",
+          "netz_einspeisung_kwh": "Zählerstand Einspeisung",
+          "wetter": "Wetter",
+          "aussen_c": "Außentemperatur",
+          "anwesenheit": "Anwesenheit",
+          "arbeitspreis": "Arbeitspreis",
+          "grundpreis": "Grundpreis",
+          "speicher_ladeziel": "Ladeziel der Speicher in %"
+        },
+        "data_description": {
+          "handys": "Die notify-Dienste der Handys, an die FOXhome meldet (das erste bekommt die Meldungen).",
+          "dashboard": "Der Pfad des Dashboards, beginnt mit /. Die Meldungen verlinken seine Ansichten (FOXcar, FOXdev).",
+          "netz_w": "Der Netzzähler: Leistung in W, + Bezug, − Einspeisung. Mit ihm rechnet auch die Haus- und Speicherrechnung; gibt es Speicher, ist er Pflicht.",
+          "netz_l1_w": "Die Leistung der Phase L1 in W.",
+          "netz_l2_w": "Die Leistung der Phase L2 in W.",
+          "netz_l3_w": "Die Leistung der Phase L3 in W.",
+          "netz_bezug_kwh": "Der Zählerstand des Bezugs in kWh.",
+          "netz_einspeisung_kwh": "Der Zählerstand der Einspeisung in kWh.",
+          "wetter": "Die Wettervorhersage für die Karte.",
+          "aussen_c": "Die Außentemperatur für die Karte.",
+          "anwesenheit": "Die Person, deren Anwesenheit die Karte zeigt.",
+          "arbeitspreis": "Der Arbeitspreis in €/kWh für den Verlauf.",
+          "grundpreis": "Der Grundpreis für den Verlauf.",
+          "speicher_ladeziel": "Bis wohin die Haus- und Speicherrechnung (FOXsun) das Laden der Speicher rechnet; leer gilt 100 %."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "FOXhome ist schon eingerichtet.",
+      "nicht_bereit": "FOXhome ist noch nicht auf dem Stand für diesen Dialog (die Migration lief nicht). Bitte das Protokoll ansehen.",
+      "reconfigure_successful": "Gespeichert. FOXhome lädt neu."
+    },
+    "error": {
+      "kein_dienst": "Jedes Handy ist der Name eines notify-Dienstes, ohne Punkt und ohne Leerzeichen (notify. davor geht auch).",
+      "kein_pfad": "Der Pfad beginnt mit / und hat kein Leerzeichen.",
+      "keine_sensor": "Bitte einen Sensor wählen.",
+      "keine_weather": "Bitte eine Wetter-Entität wählen.",
+      "keine_person": "Bitte eine Person wählen.",
+      "keine_input_number": "Bitte einen Zahl-Helfer (input_number) wählen.",
+      "netz_fehlt": "Mit Speichern braucht es den Netzzähler (oder zuerst die Speicher entfernen).",
+      "kein_ladeziel": "Das Ladeziel ist eine Zahl von 0 bis 100."
+    }
+  },
+  "config_subentries": {
+    "geraet": {
+      "entry_type": "Gerät",
+      "initiate_flow": {
+        "user": "Gerät hinzufügen",
+        "reconfigure": "Gerät ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Gerät hinzufügen",
+          "description": "Ein Haushaltsgerät an einer schaltbaren Steckdose mit Leistungsmesser. FOXdev startet es, wenn der Strom günstig ist, und meldet, wenn es fertig ist. Daraus entsteht das Gerät „FOXdev <Name>“.",
+          "data": {
+            "name": "Name",
+            "klasse": "Klasse",
+            "dose": "Steckdose",
+            "leistung": "Leistungsmesser"
+          },
+          "data_description": {
+            "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
+            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
+            "dose": "Der Schalter der Steckdose. Er lässt sich später nicht ändern: Eine andere Steckdose ist ein neues Gerät.",
+            "leistung": "Die Leistung an der Steckdose, in W oder kW."
+          }
+        },
+        "reconfigure": {
+          "title": "Gerät ändern",
+          "description": "Steckdose: {dose}. Sie bleibt, weil FOXdev nach ihr lernt. Für eine andere Steckdose das Gerät entfernen und neu hinzufügen.",
+          "data": {
+            "name": "Name",
+            "klasse": "Klasse",
+            "leistung": "Leistungsmesser"
+          },
+          "data_description": {
+            "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
+            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
+            "leistung": "Die Leistung an der Steckdose, in W oder kW."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Bitte einen Namen eingeben.",
+        "name_vergeben": "Ein Gerät mit diesem Namen gibt es schon.",
+        "keine_dose": "Bitte einen Schalter (switch) als Steckdose wählen.",
+        "dose_vergeben": "An dieser Steckdose hängt schon ein Gerät.",
+        "keine_leistung": "Bitte einen Sensor als Leistungsmesser wählen.",
+        "keine_klasse": "Bitte eine Klasse wählen."
+      },
+      "abort": {
+        "nicht_bereit": "Die Einrichtung ist für Geräte noch nicht auf dem neuen Stand. Die Umstellung hat noch nicht geklappt; der nächste Start von Home Assistant versucht es wieder.",
+        "reconfigure_successful": "Das Gerät ist geändert.",
+        "already_configured": "Für diese Steckdose gibt es schon ein Gerät."
+      }
+    },
+    "wallbox": {
+      "entry_type": "Wallbox",
+      "initiate_flow": {
+        "user": "Wallbox hinzufügen",
+        "reconfigure": "Wallbox ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Wallbox",
+          "description": "Die Ladestation, an der FOXcar lädt (OCPP direkt an Home Assistant). Daraus entsteht das Gerät „FOXcar Box“. Es gibt höchstens eine.",
+          "data": {
+            "geraet": "Kennung der Ladestation (OCPP)",
+            "laden_schalter": "Schalter Laden an/aus",
+            "verfuegbar_schalter": "Schalter Verfügbarkeit",
+            "status": "Status des Steckers",
+            "leistung": "Ladeleistung",
+            "strom": "Ladestrom",
+            "zaehler": "Zählerstand",
+            "sitzung": "Geladen in dieser Sitzung",
+            "transaktion": "Transaktion",
+            "stoppgrund": "Grund des letzten Ladeendes",
+            "soc": "Ladestand laut Box",
+            "merkmale": "Merkmale der Box",
+            "einheit": "Einheit der Ladeleistung",
+            "freigabe": "Anzeige der Ladefreigabe",
+            "zugang_adresse": "Adresse der Schnittstelle der Box",
+            "zugang_benutzer": "Benutzer",
+            "zugang_passwort": "Passwort"
+          },
+          "data_description": {
+            "geraet": "Die Kennung (charge point id), unter der die Box in der OCPP-Integration angemeldet ist.",
+            "laden_schalter": "Mit ihm startet und pausiert FOXhome das Laden.",
+            "verfuegbar_schalter": "Die Verfügbarkeit der Box in der OCPP-Integration.",
+            "status": "Ob ein Auto steckt, lädt oder wartet.",
+            "leistung": "Die Leistung, mit der die Box gerade lädt.",
+            "strom": "Der Strom, mit dem die Box gerade lädt.",
+            "zaehler": "Der Zähler der Box in kWh, er steigt nur.",
+            "sitzung": "Die Energie seit dem Anstecken.",
+            "transaktion": "Die laufende Transaktion (0 heißt keine).",
+            "stoppgrund": "Warum das letzte Laden endete.",
+            "soc": "Den melden nur manche Autos über die Box.",
+            "merkmale": "Was die Box kann.",
+            "einheit": "Die Antwort der Box auf die Abfrage ihrer Einstellung.",
+            "freigabe": "Ein Schalter-Helfer, an dem FOXhome zeigt, ob Laden frei ist.",
+            "zugang_adresse": "Host oder IP der Box, ein Port ist erlaubt, ohne https:// und ohne Pfad. Nur bei Boxen mit eigener Schnittstelle; leer heißt ohne Zugang.",
+            "zugang_benutzer": "Leer gilt der Benutzer der Box.",
+            "zugang_passwort": "Steht nie im Formular. Leer lässt das gespeicherte stehen."
+          }
+        },
+        "reconfigure": {
+          "title": "Wallbox ändern",
+          "description": "Gespeichertes Passwort: {passwort}. Ein leeres Passwort lässt es stehen, eine leere Adresse nimmt den Zugang weg.",
+          "data": {
+            "geraet": "Kennung der Ladestation (OCPP)",
+            "laden_schalter": "Schalter Laden an/aus",
+            "verfuegbar_schalter": "Schalter Verfügbarkeit",
+            "status": "Status des Steckers",
+            "leistung": "Ladeleistung",
+            "strom": "Ladestrom",
+            "zaehler": "Zählerstand",
+            "sitzung": "Geladen in dieser Sitzung",
+            "transaktion": "Transaktion",
+            "stoppgrund": "Grund des letzten Ladeendes",
+            "soc": "Ladestand laut Box",
+            "merkmale": "Merkmale der Box",
+            "einheit": "Einheit der Ladeleistung",
+            "freigabe": "Anzeige der Ladefreigabe",
+            "zugang_adresse": "Adresse der Schnittstelle der Box",
+            "zugang_benutzer": "Benutzer",
+            "zugang_passwort": "Passwort"
+          },
+          "data_description": {
+            "geraet": "Die Kennung (charge point id), unter der die Box in der OCPP-Integration angemeldet ist.",
+            "laden_schalter": "Mit ihm startet und pausiert FOXhome das Laden.",
+            "verfuegbar_schalter": "Die Verfügbarkeit der Box in der OCPP-Integration.",
+            "status": "Ob ein Auto steckt, lädt oder wartet.",
+            "leistung": "Die Leistung, mit der die Box gerade lädt.",
+            "strom": "Der Strom, mit dem die Box gerade lädt.",
+            "zaehler": "Der Zähler der Box in kWh, er steigt nur.",
+            "sitzung": "Die Energie seit dem Anstecken.",
+            "transaktion": "Die laufende Transaktion (0 heißt keine).",
+            "stoppgrund": "Warum das letzte Laden endete.",
+            "soc": "Den melden nur manche Autos über die Box.",
+            "merkmale": "Was die Box kann.",
+            "einheit": "Die Antwort der Box auf die Abfrage ihrer Einstellung.",
+            "freigabe": "Ein Schalter-Helfer, an dem FOXhome zeigt, ob Laden frei ist.",
+            "zugang_adresse": "Host oder IP der Box, ein Port ist erlaubt, ohne https:// und ohne Pfad. Nur bei Boxen mit eigener Schnittstelle; leer heißt ohne Zugang.",
+            "zugang_benutzer": "Leer gilt der Benutzer der Box.",
+            "zugang_passwort": "Steht nie im Formular. Leer lässt das gespeicherte stehen."
+          }
+        }
+      },
+      "error": {
+        "keine_kennung": "Bitte die Kennung ohne Punkt, Komma und Leerzeichen.",
+        "fehlt": "Das braucht FOXhome.",
+        "keine_sensor": "Bitte einen Sensor wählen.",
+        "keine_switch": "Bitte einen Schalter wählen.",
+        "keine_input_boolean": "Bitte einen Schalter-Helfer wählen.",
+        "keine_adresse": "Bitte nur Host oder IP (gern mit Port), ohne https://, Pfad und Leerzeichen.",
+        "passwort_fehlt": "Mit einer Adresse braucht der Zugang ein Passwort."
+      },
+      "abort": {
+        "nicht_bereit": "FOXhome hat die Einrichtung noch nicht auf den neuen Stand gebracht. Bitte nach dem nächsten Start von Home Assistant noch einmal.",
+        "schon_da": "Es gibt schon eine Wallbox. Sie lässt sich ändern oder entfernen.",
+        "reconfigure_successful": "Die Wallbox ist geändert.",
+        "already_configured": "Es gibt schon eine Wallbox."
+      }
+    },
+    "auto": {
+      "entry_type": "Auto",
+      "initiate_flow": {
+        "user": "Auto hinzufügen",
+        "reconfigure": "Auto ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Auto anlegen",
+          "description": "FOXcar lädt das Auto über die Wallbox. Pflicht sind Name, Modell und der Ladestand aus der App im Auto; jede andere Quelle ist frei, ohne sie fehlt nur, was aus ihr kommt (ohne Tracker kein Fahrtenbuch, ohne Kalender keine Fahrten im Kalender). Danach entsteht das Gerät „FOXcar“.",
+          "data": {
+            "name": "Name",
+            "modell": "Modell",
+            "app": "Ladestand aus der App im Auto",
+            "app_ladestatus": "Ladestatus aus der App im Auto",
+            "app_reichweite": "Reichweite aus der App im Auto",
+            "tibber": "Ladestand vom Auto",
+            "auto_ziel": "Ladeziel im Auto",
+            "auto_laedt": "Auto lädt",
+            "eu_km": "km-Stand aus den EU-Daten",
+            "tracker": "Tracker",
+            "bewegung": "Bewegung",
+            "zuendung": "Zündung",
+            "tempo": "Tempo",
+            "bordspannung": "Bordspannung",
+            "km_stand": "km-Stand",
+            "iphone": "Handy",
+            "adresse": "Adresse vom Handy",
+            "kalender": "Fahrtenbuch"
+          },
+          "data_description": {
+            "name": "So heißt das Auto in den Meldungen.",
+            "modell": "Steht in den Meldungen zur 12-V-Batterie.",
+            "app": "Der Ladestand, den die Home-Assistant-App im Auto meldet (%).",
+            "app_ladestatus": "Für die Meldung nach einer Ladepause.",
+            "app_reichweite": "Für die Meldung nach einer Ladepause.",
+            "tibber": "Der Ladestand, wie das Auto ihn selbst meldet, in ganzen Prozent.",
+            "auto_ziel": "Das Ladeziel, das im Auto eingestellt ist (%).",
+            "auto_laedt": "Das Auto meldet, ob es lädt.",
+            "eu_km": "Der km-Stand aus den EU-Daten des Autos. Daran gleicht FOXhome den Tracker ab.",
+            "tracker": "Der Tracker im Auto: Ort, Zündung und km-Zähler.",
+            "bewegung": "Ob sich das Auto bewegt (vom Tracker).",
+            "zuendung": "Ob die Zündung an ist (vom Tracker).",
+            "tempo": "Die Geschwindigkeit in km/h (vom Tracker).",
+            "bordspannung": "Die Spannung der 12-V-Batterie in V.",
+            "km_stand": "Der km-Stand des Trackers samt Abgleich.",
+            "iphone": "Das Handy, das mitfährt. Das Fahrtenbuch nimmt seinen Ort.",
+            "adresse": "Die Adresse, die das Handy zu seinem Ort meldet.",
+            "kalender": "Der Kalender, in den FOXhome die Fahrten einträgt."
+          }
+        },
+        "reconfigure": {
+          "title": "Auto ändern",
+          "description": "Woher FOXcar liest und wohin es das Fahrtenbuch schreibt. Pflicht sind Name, Modell und der Ladestand aus der App; ohne eine andere Quelle fehlt nur, was aus ihr kommt. Die übrigen Einträge des Autos (die Kennung der Meldung und die Vorlagen) bleiben, wie sie sind.",
+          "data": {
+            "name": "Name",
+            "modell": "Modell",
+            "app": "Ladestand aus der App im Auto",
+            "app_ladestatus": "Ladestatus aus der App im Auto",
+            "app_reichweite": "Reichweite aus der App im Auto",
+            "tibber": "Ladestand vom Auto",
+            "auto_ziel": "Ladeziel im Auto",
+            "auto_laedt": "Auto lädt",
+            "eu_km": "km-Stand aus den EU-Daten",
+            "tracker": "Tracker",
+            "bewegung": "Bewegung",
+            "zuendung": "Zündung",
+            "tempo": "Tempo",
+            "bordspannung": "Bordspannung",
+            "km_stand": "km-Stand",
+            "iphone": "Handy",
+            "adresse": "Adresse vom Handy",
+            "kalender": "Fahrtenbuch"
+          },
+          "data_description": {
+            "name": "So heißt das Auto in den Meldungen.",
+            "modell": "Steht in den Meldungen zur 12-V-Batterie.",
+            "app": "Der Ladestand, den die Home-Assistant-App im Auto meldet (%).",
+            "app_ladestatus": "Für die Meldung nach einer Ladepause.",
+            "app_reichweite": "Für die Meldung nach einer Ladepause.",
+            "tibber": "Der Ladestand, wie das Auto ihn selbst meldet, in ganzen Prozent.",
+            "auto_ziel": "Das Ladeziel, das im Auto eingestellt ist (%).",
+            "auto_laedt": "Das Auto meldet, ob es lädt.",
+            "eu_km": "Der km-Stand aus den EU-Daten des Autos. Daran gleicht FOXhome den Tracker ab.",
+            "tracker": "Der Tracker im Auto: Ort, Zündung und km-Zähler.",
+            "bewegung": "Ob sich das Auto bewegt (vom Tracker).",
+            "zuendung": "Ob die Zündung an ist (vom Tracker).",
+            "tempo": "Die Geschwindigkeit in km/h (vom Tracker).",
+            "bordspannung": "Die Spannung der 12-V-Batterie in V.",
+            "km_stand": "Der km-Stand des Trackers samt Abgleich.",
+            "iphone": "Das Handy, das mitfährt. Das Fahrtenbuch nimmt seinen Ort.",
+            "adresse": "Die Adresse, die das Handy zu seinem Ort meldet.",
+            "kalender": "Der Kalender, in den FOXhome die Fahrten einträgt."
+          }
+        }
+      },
+      "error": {
+        "fehlt": "Das braucht FOXhome.",
+        "keine_sensor": "Bitte einen Sensor wählen.",
+        "keine_binary_sensor": "Bitte einen Binärsensor wählen.",
+        "keine_device_tracker": "Bitte einen Tracker wählen.",
+        "keine_calendar": "Bitte einen Kalender wählen."
+      },
+      "abort": {
+        "nicht_bereit": "FOXhome hat die Einrichtung noch nicht auf den neuen Stand gebracht. Bitte nach dem nächsten Start von Home Assistant noch einmal.",
+        "schon_da": "Es gibt schon ein Auto. Es lässt sich mit „Neu konfigurieren“ ändern.",
+        "wallbox_fehlt": "FOXcar lädt über die Wallbox. Bitte zuerst die Wallbox hinzufügen.",
+        "reconfigure_successful": "Das Auto ist geändert."
+      }
+    },
+    "speicher": {
+      "entry_type": "Speicher",
+      "initiate_flow": {
+        "user": "Speicher hinzufügen",
+        "reconfigure": "Speicher ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Speicher hinzufügen",
+          "description": "Ein Hausspeicher für die Haus- und Speicherrechnung (FOXsun), höchstens {hoechstens}. Je Feld eine Entität; bei Kapazität, Boden, Obergrenze und Nennleistung geht statt der Entität auch eine Zahl (die Entität geht vor). Netzzähler und Ladeziel stehen unter „Neu konfigurieren“.",
+          "data": {
+            "name": "Name",
+            "ladestand": "Ladestand",
+            "kapazitaet": "Kapazität",
+            "kapazitaet_zahl": "Kapazität als Zahl",
+            "inhalt": "Nutzbarer Inhalt",
+            "boden": "Boden",
+            "boden_zahl": "Boden als Zahl",
+            "obergrenze": "Obergrenze",
+            "obergrenze_zahl": "Obergrenze als Zahl",
+            "sonne": "Eigene Module",
+            "laden": "Ladeleistung",
+            "entladen": "Entladeleistung",
+            "abgabe": "Nennleistung der Abgabe",
+            "abgabe_zahl": "Nennleistung als Zahl"
+          },
+          "data_description": {
+            "name": "So heißt der Speicher in FOXhome.",
+            "ladestand": "Der Ladestand in %. Er lässt sich später nicht ändern: Ein anderer Ladestand ist ein neuer Speicher.",
+            "kapazitaet": "Die Kapazität als Entität, in kWh oder Wh.",
+            "kapazitaet_zahl": "Die Kapazität in kWh, wenn es keine Entität dafür gibt.",
+            "inhalt": "Der nutzbare Inhalt in kWh oder Wh; leer: Kapazität × (Ladestand − Boden).",
+            "boden": "Der Boden in % als Entität; darunter gibt der Speicher nichts ab.",
+            "boden_zahl": "Der Boden in %, wenn es keine Entität dafür gibt; leer: 10.",
+            "obergrenze": "Die Obergrenze in % als Entität; darüber lädt der Speicher nicht.",
+            "obergrenze_zahl": "Die Obergrenze in %, wenn es keine Entität dafür gibt; leer: 100.",
+            "sonne": "Die Leistung der eigenen Module in W oder kW; damit hat der Speicher eigene Module.",
+            "laden": "Die Ladeleistung des Akkus in W oder kW, ab 0.",
+            "entladen": "Die Entladeleistung des Akkus in W oder kW, ab 0.",
+            "abgabe": "Die Nennleistung der Abgabe als Entität, in W oder kW.",
+            "abgabe_zahl": "Die Nennleistung der Abgabe in W, wenn es keine Entität dafür gibt."
+          }
+        },
+        "reconfigure": {
+          "title": "Speicher ändern",
+          "description": "Ladestand: {ladestand}. Er bleibt, weil er den Speicher kennzeichnet; für einen anderen den Speicher entfernen und neu hinzufügen. Je Feld eine Entität; bei Kapazität, Boden, Obergrenze und Nennleistung geht statt der Entität auch eine Zahl (die Entität geht vor).",
+          "data": {
+            "name": "Name",
+            "kapazitaet": "Kapazität",
+            "kapazitaet_zahl": "Kapazität als Zahl",
+            "inhalt": "Nutzbarer Inhalt",
+            "boden": "Boden",
+            "boden_zahl": "Boden als Zahl",
+            "obergrenze": "Obergrenze",
+            "obergrenze_zahl": "Obergrenze als Zahl",
+            "sonne": "Eigene Module",
+            "laden": "Ladeleistung",
+            "entladen": "Entladeleistung",
+            "abgabe": "Nennleistung der Abgabe",
+            "abgabe_zahl": "Nennleistung als Zahl"
+          },
+          "data_description": {
+            "name": "So heißt der Speicher in FOXhome.",
+            "kapazitaet": "Die Kapazität als Entität, in kWh oder Wh.",
+            "kapazitaet_zahl": "Die Kapazität in kWh, wenn es keine Entität dafür gibt.",
+            "inhalt": "Der nutzbare Inhalt in kWh oder Wh; leer: Kapazität × (Ladestand − Boden).",
+            "boden": "Der Boden in % als Entität; darunter gibt der Speicher nichts ab.",
+            "boden_zahl": "Der Boden in %, wenn es keine Entität dafür gibt; leer: 10.",
+            "obergrenze": "Die Obergrenze in % als Entität; darüber lädt der Speicher nicht.",
+            "obergrenze_zahl": "Die Obergrenze in %, wenn es keine Entität dafür gibt; leer: 100.",
+            "sonne": "Die Leistung der eigenen Module in W oder kW; damit hat der Speicher eigene Module.",
+            "laden": "Die Ladeleistung des Akkus in W oder kW, ab 0.",
+            "entladen": "Die Entladeleistung des Akkus in W oder kW, ab 0.",
+            "abgabe": "Die Nennleistung der Abgabe als Entität, in W oder kW.",
+            "abgabe_zahl": "Die Nennleistung der Abgabe in W, wenn es keine Entität dafür gibt."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Bitte einen Namen eingeben.",
+        "name_vergeben": "Einen Speicher mit diesem Namen gibt es schon.",
+        "ladestand_fehlt": "Bitte den Ladestand wählen.",
+        "ladestand_vergeben": "Für diesen Ladestand gibt es schon einen Speicher.",
+        "keine_sensor": "Bitte einen Sensor wählen.",
+        "keine_entitaet": "Bitte einen Sensor oder eine Zahl-Entität (number, input_number) wählen.",
+        "ausser_bereich": "Die Zahl liegt außerhalb des erlaubten Bereichs."
+      },
+      "abort": {
+        "nicht_bereit": "Die Einrichtung ist für Speicher noch nicht auf dem neuen Stand. Die Umstellung hat noch nicht geklappt; der nächste Start von Home Assistant versucht es wieder.",
+        "zu_viele": "Es gibt schon {hoechstens} Speicher; mehr rechnet FOXhome nicht.",
+        "reconfigure_successful": "Der Speicher ist geändert.",
+        "already_configured": "Für diesen Ladestand gibt es schon einen Speicher."
+      }
+    },
+    "sonne": {
+      "entry_type": "Solarfläche",
+      "initiate_flow": {
+        "user": "Solarfläche hinzufügen",
+        "reconfigure": "Solarfläche ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Solarfläche hinzufügen",
+          "description": "Eine Fläche mit Solarmodulen für die Prognose. Die Prognose rechnet mit allen Flächen zusammen, am Heimatort von Home Assistant und mit den Wetterdaten von Open-Meteo. Ausrichtung: 0 = Süden, −90 = Osten, 90 = Westen, 180 = Norden.",
+          "data": {
+            "name": "Name",
+            "kwp": "Leistung",
+            "neigung": "Neigung",
+            "ausrichtung": "Ausrichtung",
+            "sonne_ab": "Sonne ab",
+            "sonne_bis": "Sonne bis"
+          },
+          "data_description": {
+            "name": "So heißt die Fläche in FOXhome.",
+            "kwp": "Die Spitzenleistung der Module auf dieser Fläche in kWp.",
+            "neigung": "Die Neigung der Module in Grad: 0 liegt flach, 90 steht senkrecht.",
+            "ausrichtung": "Wohin die Module zeigen, in Grad: 0 Süden, −90 Osten, 90 Westen, 180 Norden.",
+            "sonne_ab": "Frei: Ab dieser Stunde fällt Sonne auf die Fläche, etwa wenn morgens das Haus Schatten wirft. Leer: ohne Grenze.",
+            "sonne_bis": "Frei: Bis zu dieser Stunde fällt Sonne auf die Fläche. Leer: ohne Grenze."
+          }
+        },
+        "reconfigure": {
+          "title": "Solarfläche ändern",
+          "description": "Nach dem Speichern rechnet die Prognose mit den neuen Werten. Ausrichtung: 0 = Süden, −90 = Osten, 90 = Westen, 180 = Norden.",
+          "data": {
+            "name": "Name",
+            "kwp": "Leistung",
+            "neigung": "Neigung",
+            "ausrichtung": "Ausrichtung",
+            "sonne_ab": "Sonne ab",
+            "sonne_bis": "Sonne bis"
+          },
+          "data_description": {
+            "name": "So heißt die Fläche in FOXhome.",
+            "kwp": "Die Spitzenleistung der Module auf dieser Fläche in kWp.",
+            "neigung": "Die Neigung der Module in Grad: 0 liegt flach, 90 steht senkrecht.",
+            "ausrichtung": "Wohin die Module zeigen, in Grad: 0 Süden, −90 Osten, 90 Westen, 180 Norden.",
+            "sonne_ab": "Frei: Ab dieser Stunde fällt Sonne auf die Fläche, etwa wenn morgens das Haus Schatten wirft. Leer: ohne Grenze.",
+            "sonne_bis": "Frei: Bis zu dieser Stunde fällt Sonne auf die Fläche. Leer: ohne Grenze."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Bitte einen Namen eingeben.",
+        "name_vergeben": "Eine Fläche mit diesem Namen gibt es schon.",
+        "fehlt": "Bitte eine Zahl eingeben.",
+        "ausser_bereich": "Die Zahl liegt außerhalb des erlaubten Bereichs.",
+        "bis_vor_ab": "Das Ende muss nach dem Anfang liegen."
+      },
+      "abort": {
+        "nicht_bereit": "Die Einrichtung ist für Flächen noch nicht auf dem neuen Stand. Die Umstellung hat noch nicht geklappt; der nächste Start von Home Assistant versucht es wieder.",
+        "reconfigure_successful": "Die Fläche ist geändert.",
+        "already_configured": "Diese Fläche gibt es schon."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen",
+        "description": "FOXhome rechnet und schaltet selbst: FOXcar mit Ladestand, Meldungen, Laden und Fahrtenbuch, die Box, FOXdev mit den Geräten und FOXsun mit Verlauf, Prognose, Haus- und Speicherzahlen. Hier steht nur das Rückfall-Ziel: das Ladeziel, wenn das Auto keins meldet und es keinen letzten Wert gibt. Was es im Haus einmal gibt, steht unter „Neu konfigurieren“; Speicher, Wallbox und Geräte sind Teile der Einrichtung, im Teil „Wallbox“ stehen auch Adresse und Anmeldung der Box. Bei einem Eintrag, dessen Umstellung noch nicht geklappt hat, stehen sie noch hier (das Passwort wird nie angezeigt).",
+        "data": {
+          "rueckfall_ziel": "Rückfall-Ziel in % (Ladeziel, wenn das Auto keins meldet)",
+          "elli_adresse": "Adresse der Box (lokale Schnittstelle, für die Phasenwahl)",
+          "elli_benutzer": "Benutzer der Box (Service-Zugang; leer: technician)",
+          "elli_passwort": "Passwort der Box (leer lassen: das gespeicherte bleibt)",
+          "speicher_einstellen": "Speicher einstellen (Netzzähler und Ladeziel der Haus- und Speicherrechnung; weiter zum nächsten Schritt)"
+        }
+      },
+      "speicher": {
+        "title": "Speicher",
+        "description": "Woher FOXhome Netz, Sonne und Speicher für Hausverbrauch, Speicherwerte und die Haus- und Speicherzahlen nimmt: aus den Entitäten dieses und der folgenden Schritte. Entweder ganz leer (kein Netzzähler, 0 Speicher: FOXhome rechnet Haus und Speicher dann nicht) oder mit Netzzähler und mindestens einem Speicher.",
+        "data": {
+          "speicher_netz": "Netzzähler (Leistung, + Bezug, − Einspeisung)",
+          "speicher_ladeziel": "Ladeziel der Speicher in %",
+          "speicher_anzahl": "Zahl der Speicher (0 bis 4)"
+        }
+      },
+      "speicher_netz": {
+        "title": "Netzzähler und Ladeziel",
+        "description": "Die Haus- und Speicherrechnung (FOXsun) nimmt Netz und Speicher aus Entitäten. Die Speicher sind Teile der Einrichtung (angelegt: {speicher}; hinzufügen, ändern und entfernen bei FOXhome unter „Speicher“). Entweder ohne Speicher und ohne Netzzähler (FOXhome rechnet Haus und Speicher dann nicht) oder mit Speichern und Netzzähler.",
+        "data": {
+          "speicher_netz": "Netzzähler (Leistung, + Bezug, − Einspeisung)",
+          "speicher_ladeziel": "Ladeziel der Speicher in %"
+        }
+      },
+      "speicher_eintrag": {
+        "title": "Speicher {nummer} von {anzahl}",
+        "description": "Je Feld eine Entität; bei Kapazität, Boden, Obergrenze und Nennleistung geht statt der Entität auch eine Zahl (die Entität geht vor). Ohne Inhalt-Entität gilt Kapazität × (Ladestand − Boden). Mit Sonne-Entität hat der Speicher eigene Module. Leistungen in W oder kW, Energie in kWh oder Wh.",
+        "data": {
+          "ladestand": "Ladestand (%)",
+          "kapazitaet": "Kapazität (Entität, kWh)",
+          "kapazitaet_zahl": "Kapazität als Zahl (kWh)",
+          "inhalt": "Nutzbarer Inhalt (Entität, kWh; leer: aus Kapazität, Ladestand und Boden)",
+          "boden": "Boden (Entität, %; darunter gibt er nichts ab)",
+          "boden_zahl": "Boden als Zahl (%; leer: 10)",
+          "obergrenze": "Obergrenze (Entität, %; darüber lädt er nicht)",
+          "obergrenze_zahl": "Obergrenze als Zahl (%; leer: 100)",
+          "sonne": "Leistung der eigenen Module (W)",
+          "laden": "Ladeleistung des Akkus (W, ab 0)",
+          "entladen": "Entladeleistung des Akkus (W, ab 0)",
+          "abgabe": "Nennleistung der Abgabe (Entität, W)",
+          "abgabe_zahl": "Nennleistung der Abgabe als Zahl (W)"
+        }
+      }
+    },
+    "error": {
+      "netz_fehlt": "Mit Speichern braucht es den Netzzähler (oder 0 Speicher und keinen Netzzähler).",
+      "keine_speicher": "Mit Netzzähler braucht es mindestens einen Speicher (oder den Netzzähler leer lassen).",
+      "speicher_fehlen": "Mit Netzzähler braucht es mindestens einen Speicher: zuerst einen Speicher hinzufügen (oder den Netzzähler leer lassen)."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      }
+    },
+    "switch": {
+      "hauptschalter": {
+        "name": "Hauptschalter"
+      }
+    },
+    "number": {
+      "suchfenster": {
+        "name": "Suchfenster"
+      },
+      "zyklusdauer": {
+        "name": "Zyklusdauer"
+      }
+    }
+  },
+  "services": {
+    "get_access_log": {
+      "name": "Zutrittsprotokoll abfragen",
+      "description": "Liefert die NFC-Zutritte der letzten Stunden: Zeitpunkt, Name des Ausweises und Leser. Quelle sind die tag_scanned-Ereignisse des Recorders, nur gelesen. Die zwei Ereignisse eines einzelnen HomeKey-Taps werden zu einem zusammengefasst. Ein Eintrag heißt „Ausweis aufgelegt“, nicht zwingend „Tür geöffnet“.",
+      "fields": {
+        "hours": {
+          "name": "Zeitraum",
+          "description": "Wie viele Stunden zurück (Standard 24, höchstens 720)."
+        },
+        "limit": {
+          "name": "Anzahl",
+          "description": "Höchstens so viele Einträge, neueste zuerst (Standard 20)."
+        }
+      }
+    },
+    "get_solar_forecast_history": {
+      "name": "Solarprognose-Genauigkeit abfragen",
+      "description": "Liefert je Kalendertag die damalige Morgenprognose (erster Wert ab 06:00 Uhr Ortszeit) und den gemessenen Tagesertrag aus FOXhomes eigenem Energieverlauf.",
+      "fields": {
+        "start_date": {
+          "name": "Startdatum",
+          "description": "Erster Tag (einschließlich), Format JJJJ-MM-TT."
+        },
+        "end_date": {
+          "name": "Enddatum",
+          "description": "Erster Tag, der nicht mehr geliefert wird, Format JJJJ-MM-TT."
+        }
+      }
+    },
+    "set_foxplugs": {
+      "name": "FOXdev einstellen",
+      "description": "Schreibt die Einstellungen von FOXdev: Hauptschalter, Geräteliste, Suchfenster und Testmodus. Der nächste Takt rechnet damit.",
+      "fields": {
+        "foxplugs_active": {
+          "name": "Aktiv",
+          "description": "Der Hauptschalter (aus = Handbetrieb, jede Dose einmal ein)."
+        },
+        "foxplugs_devices": {
+          "name": "Geräte (JSON)",
+          "description": "Die Geräteliste als JSON. Stehen die Geräte in der Einrichtung (bei FOXhome „Gerät hinzufügen“), lehnt der Dienst sie ab."
+        },
+        "search_window_hours": {
+          "name": "Suchfenster (Stunden)",
+          "description": "So weit voraus sucht FOXdev das beste Fenster."
+        },
+        "foxplugs_dry_run": {
+          "name": "Testmodus",
+          "description": "Loggt nur, was geschaltet würde, ohne zu schalten."
+        }
+      }
+    },
+    "set_foxplugs_device_override": {
+      "name": "FOXdev Gerät manuell steuern",
+      "description": "Setzt oder löscht die manuelle Steuerung eines Geräts.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "override": {
+          "name": "Modus",
+          "description": "Leer heißt zurück auf Automatik."
+        },
+        "manual_duration_slots_override": {
+          "name": "Feste Dauer (Slots)",
+          "description": "Statt der gelernten Dauer."
+        },
+        "enabled": {
+          "name": "Teilnahme aktiv",
+          "description": "Ob FOXdev das Gerät plant."
+        },
+        "allow_battery_supply": {
+          "name": "Speicher-Versorgung erlauben",
+          "description": "Ob das Gerät auch aus dem Speicher laufen darf."
+        }
+      }
+    },
+    "reset_foxplugs_learning": {
+      "name": "FOXdev Gelerntes zurücksetzen",
+      "description": "Wirft das Gelernte eines Programms oder eines ganzen Geräts weg. Antwortet mit den gelöschten Zeilen.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "programm": {
+          "name": "Programm",
+          "description": "Kennung oder Name aus der Programmliste, oder „alle“ für das ganze Gerät."
+        }
+      }
+    },
+    "set_foxplugs_program": {
+      "name": "FOXdev Programm wählen",
+      "description": "Sagt FOXdev, welches Programm läuft oder als Nächstes laufen soll.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "programm": {
+          "name": "Programm",
+          "description": "Kennung oder Name aus der Programmliste; leer löscht die Wahl."
+        }
+      }
+    },
+    "foxplugs_befehl": {
+      "name": "FOXdev Befehl",
+      "description": "Ein Bedienbefehl für ein Gerät. Die Antwort trägt angenommen, grund und die Lage nach einem sofortigen Takt.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "befehl": {
+          "name": "Befehl",
+          "description": "Was FOXdev mit dem Gerät tun soll."
+        },
+        "fertig_um": {
+          "name": "Fertig um",
+          "description": "Nur für Termin (ISO 8601, ohne Zone Ortszeit)."
+        },
+        "programm": {
+          "name": "Programm",
+          "description": "Kennung oder Name aus der Programmliste."
+        }
+      }
+    },
+    "set_foxplugs_sperre": {
+      "name": "FOXdev Sperre je Gerät",
+      "description": "Die Sperre eines Geräts scharf schalten oder lösen. Die Antwort nennt den Stand danach.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "aktiv": {
+          "name": "Sperre scharf",
+          "description": "An = scharf, aus = gelöst."
+        }
+      }
+    },
+    "foxplugs_programm": {
+      "name": "FOXdev Programm pflegen",
+      "description": "Die Programmliste eines Geräts pflegen. Die Antwort trägt angenommen, grund, programm_id und die Programmliste danach.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "aktion": {
+          "name": "Aktion",
+          "description": "Was mit dem Programm geschehen soll."
+        },
+        "programm_id": {
+          "name": "Programm-Kennung",
+          "description": "Für alle Aktionen außer Anlegen."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Der Name des Programms."
+        },
+        "stellung": {
+          "name": "Wählerstellung",
+          "description": "Wo der Wähler am Gerät steht."
+        },
+        "dauer_min_von": {
+          "name": "Nenndauer von (Minuten)",
+          "description": "Untere Grenze der Nenndauer."
+        },
+        "dauer_min_bis": {
+          "name": "Nenndauer bis (Minuten)",
+          "description": "Obere Grenze der Nenndauer."
+        }
+      }
+    },
+    "foxdev_voreinstellungen": {
+      "name": "FOXdev Voreinstellungen je Gerät",
+      "description": "Die Werte der Klasse für ein Gerät überschreiben: Fenster, frühester Start, Ruhezeit, Anlauf, Umladefrist. Ohne Werte nur lesen. Die Antwort nennt je Wert, ob er vom Gerät oder von der Klasse kommt.",
+      "fields": {
+        "device_key": {
+          "name": "Geräte-Schlüssel (alt)",
+          "description": "Die Schalt-Entität der Dose. Nur für ältere Aufrufe; sonst das Gerät als Ziel wählen."
+        },
+        "fenster_stunden": {
+          "name": "Fenster",
+          "description": "So lange darf ein geplanter Start nach der Freigabe liegen (Waschmaschine 4,5 h, Spülmaschine 6 h). Nicht für den Trockner."
+        },
+        "fruehestens_uhr": {
+          "name": "Frühester Start",
+          "description": "Kein Start vor dieser vollen Stunde (Waschmaschine 8 Uhr). Nicht für den Trockner."
+        },
+        "ruhe_von_uhr": {
+          "name": "Ruhezeit ab",
+          "description": "Beginn der Ruhezeit, 12 bis 23 Uhr: der ganze Lauf liegt außerhalb (Waschmaschine 22 Uhr). Nur mit dem Ende zusammen."
+        },
+        "ruhe_bis_uhr": {
+          "name": "Ruhezeit bis",
+          "description": "Ende der Ruhezeit, 0 bis 12 Uhr (Waschmaschine 7 Uhr). Nur mit dem Beginn zusammen."
+        },
+        "anlauf_minuten": {
+          "name": "Anlauf",
+          "description": "So lange darf die eingeschaltete Dose still bleiben, bis die Maschine anläuft (Waschmaschine 15 min, Spülmaschine 20 min); beim Trockner wartet die Dose stattdessen die Umladefrist ab."
+        },
+        "umladefrist_minuten": {
+          "name": "Umladefrist",
+          "description": "So lange wartet die Dose des Trockners auf das Umladen (60 min). Nur für den Trockner."
+        },
+        "zuruecksetzen": {
+          "name": "Zurücksetzen",
+          "description": "Vorher alle eigenen Werte des Geräts löschen; es gilt wieder die Klasse."
+        }
+      }
+    },
+    "ladestand_setzen": {
+      "name": "Ladestand setzen",
+      "description": "Berichtigt den Ladestand des Autos von Hand: FOXcar rechnet ab jetzt von diesem Wert weiter (Anker mit der Quelle „von Hand“). Gedacht für den Fall, dass die Schätzung danebenliegt und das Auto keinen frischen Wert meldet.",
+      "fields": {
+        "prozent": {
+          "name": "Ladestand",
+          "description": "Der Ladestand in Prozent, 0 bis 100, wie das Auto ihn anzeigt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "befehl": {
+      "options": {
+        "programm_waehlen": "Programm wählen",
+        "automatik": "Automatik",
+        "termin": "Termin (fertig um)",
+        "jetzt": "Jetzt starten",
+        "abbrechen": "Abbrechen",
+        "sonne_morgen": "Sonne morgen",
+        "trocknen": "Trocknen",
+        "nicht_trocknen": "Nicht trocknen"
+      }
+    },
+    "aktion": {
+      "options": {
+        "anlegen": "Anlegen",
+        "aendern": "Ändern",
+        "ausblenden": "Ausblenden",
+        "einblenden": "Einblenden",
+        "loeschen": "Löschen",
+        "dauer_uebernehmen": "Vorgeschlagene Dauer übernehmen"
+      }
+    },
+    "override": {
+      "options": {
+        "start": "Start",
+        "pause": "Pause",
+        "arm": "Bereit (arm)",
+        "run_now": "Sofort laufen (run_now)"
+      }
+    },
+    "klasse": {
+      "options": {
+        "washer": "Waschmaschine",
+        "dryer": "Trockner",
+        "dishwasher": "Spülmaschine"
+      }
+    }
+  }
+}

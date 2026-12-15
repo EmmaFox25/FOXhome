@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Marke der Ausfuhr: welche Dateien sie zuletzt geschrieben hat
+.ausfuhr.json

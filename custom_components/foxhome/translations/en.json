@@ -1,0 +1,827 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up FOXhome",
+        "description": "FOXhome brings together grid, solar, storage, wallbox and household appliances and records quarter hours and status changes in /config/.storage/foxhome.db. After adding it, enter what the home has once under “Reconfigure” (phones, grid meter, prices) and add storages, the wallbox and appliances as parts. FOXhome only switches what is entered there."
+      },
+      "reconfigure": {
+        "title": "Change FOXhome",
+        "description": "What the home has exactly once. Every field is optional: without a phone FOXhome sends no notifications, without a path the links in notifications keep their default, without an entity only its value is missing. With storages the grid meter is required. After saving FOXhome reloads.",
+        "data": {
+          "handys": "Phones",
+          "dashboard": "Dashboard path",
+          "netz_w": "Grid power",
+          "netz_l1_w": "Grid power phase L1",
+          "netz_l2_w": "Grid power phase L2",
+          "netz_l3_w": "Grid power phase L3",
+          "netz_bezug_kwh": "Grid import meter",
+          "netz_einspeisung_kwh": "Grid export meter",
+          "wetter": "Weather",
+          "aussen_c": "Outdoor temperature",
+          "anwesenheit": "Presence",
+          "arbeitspreis": "Energy price",
+          "grundpreis": "Base price",
+          "speicher_ladeziel": "Storage charge target in %"
+        },
+        "data_description": {
+          "handys": "The notify services of the phones FOXhome notifies (the first one gets the notifications).",
+          "dashboard": "The path of the dashboard, starting with /. Notifications link its views (FOXcar, FOXdev).",
+          "netz_w": "The grid meter: power in W, + import, − export. The house and storage calculation uses it too; with storages it is required.",
+          "netz_l1_w": "The power of phase L1 in W.",
+          "netz_l2_w": "The power of phase L2 in W.",
+          "netz_l3_w": "The power of phase L3 in W.",
+          "netz_bezug_kwh": "The import meter reading in kWh.",
+          "netz_einspeisung_kwh": "The export meter reading in kWh.",
+          "wetter": "The weather forecast for the dashboard.",
+          "aussen_c": "The outdoor temperature for the dashboard.",
+          "anwesenheit": "The person whose presence the dashboard shows.",
+          "arbeitspreis": "The energy price in €/kWh for the history.",
+          "grundpreis": "The base price for the history.",
+          "speicher_ladeziel": "Up to which level the house and storage calculation (FOXsun) counts the charging of the storages; empty means 100 %."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "FOXhome is already set up.",
+      "nicht_bereit": "FOXhome is not yet ready for this dialog (the migration did not run). Please check the log.",
+      "reconfigure_successful": "Saved. FOXhome reloads."
+    },
+    "error": {
+      "kein_dienst": "Each phone is the name of a notify service, without a dot and without spaces (a leading notify. is fine).",
+      "kein_pfad": "The path starts with / and has no spaces.",
+      "keine_sensor": "Please choose a sensor.",
+      "keine_weather": "Please choose a weather entity.",
+      "keine_person": "Please choose a person.",
+      "keine_input_number": "Please choose a number helper (input_number).",
+      "netz_fehlt": "With storages a grid meter is required (or remove the storages first).",
+      "kein_ladeziel": "The charge target is a number from 0 to 100."
+    }
+  },
+  "config_subentries": {
+    "geraet": {
+      "entry_type": "Appliance",
+      "initiate_flow": {
+        "user": "Add appliance",
+        "reconfigure": "Change appliance"
+      },
+      "step": {
+        "user": {
+          "title": "Add appliance",
+          "description": "A household appliance on a switchable socket with a power meter. FOXdev starts it when electricity is cheap and reports when it is done. This creates the device “FOXdev <name>”.",
+          "data": {
+            "name": "Name",
+            "klasse": "Class",
+            "dose": "Socket",
+            "leistung": "Power meter"
+          },
+          "data_description": {
+            "name": "The name of the appliance in FOXdev and in notifications.",
+            "klasse": "Decides when FOXdev starts the appliance and how it detects the end.",
+            "dose": "The switch of the socket. It cannot be changed later: another socket is a new appliance.",
+            "leistung": "The power at the socket, in W or kW."
+          }
+        },
+        "reconfigure": {
+          "title": "Change appliance",
+          "description": "Socket: {dose}. It stays, because FOXdev learns by it. For another socket, remove the appliance and add it again.",
+          "data": {
+            "name": "Name",
+            "klasse": "Class",
+            "leistung": "Power meter"
+          },
+          "data_description": {
+            "name": "The name of the appliance in FOXdev and in notifications.",
+            "klasse": "Decides when FOXdev starts the appliance and how it detects the end.",
+            "leistung": "The power at the socket, in W or kW."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Please enter a name.",
+        "name_vergeben": "An appliance with this name already exists.",
+        "keine_dose": "Please choose a switch as the socket.",
+        "dose_vergeben": "This socket already has an appliance.",
+        "keine_leistung": "Please choose a sensor as the power meter.",
+        "keine_klasse": "Please choose a class."
+      },
+      "abort": {
+        "nicht_bereit": "The setup is not yet up to date for appliances. The upgrade has not worked yet; the next start of Home Assistant tries again.",
+        "reconfigure_successful": "The appliance has been changed.",
+        "already_configured": "There is already an appliance for this socket."
+      }
+    },
+    "wallbox": {
+      "entry_type": "Charger",
+      "initiate_flow": {
+        "user": "Add charger",
+        "reconfigure": "Change charger"
+      },
+      "step": {
+        "user": {
+          "title": "Charger",
+          "description": "The charging station FOXcar charges at (OCPP directly to Home Assistant). It becomes the device “FOXcar Box”. There is at most one.",
+          "data": {
+            "geraet": "Charge point ID (OCPP)",
+            "laden_schalter": "Charging on/off switch",
+            "verfuegbar_schalter": "Availability switch",
+            "status": "Connector status",
+            "leistung": "Charging power",
+            "strom": "Charging current",
+            "zaehler": "Meter reading",
+            "sitzung": "Energy this session",
+            "transaktion": "Transaction",
+            "stoppgrund": "Reason charging last stopped",
+            "soc": "State of charge reported by the charger",
+            "merkmale": "Charger features",
+            "einheit": "Charging rate unit",
+            "freigabe": "Charging permission display",
+            "zugang_adresse": "Address of the charger's interface",
+            "zugang_benutzer": "User",
+            "zugang_passwort": "Password"
+          },
+          "data_description": {
+            "geraet": "The ID (charge point id) the charger uses in the OCPP integration.",
+            "laden_schalter": "FOXhome starts and pauses charging with it.",
+            "verfuegbar_schalter": "The availability of the charger in the OCPP integration.",
+            "status": "Whether a car is plugged in, charging or waiting.",
+            "leistung": "The power the charger is delivering.",
+            "strom": "The current the charger is delivering.",
+            "zaehler": "The charger's meter in kWh; it only rises.",
+            "sitzung": "The energy since the car was plugged in.",
+            "transaktion": "The running transaction (0 means none).",
+            "stoppgrund": "Why the last charge ended.",
+            "soc": "Only some cars report it through the charger.",
+            "merkmale": "What the charger supports.",
+            "einheit": "The charger's answer when asked for its setting.",
+            "freigabe": "A toggle helper where FOXhome shows whether charging is allowed.",
+            "zugang_adresse": "Host or IP of the charger, a port is allowed, without https:// and without a path. Only for chargers with their own interface; empty means no access.",
+            "zugang_benutzer": "Empty means the charger's default user.",
+            "zugang_passwort": "Never shown in the form. Empty keeps the stored one."
+          }
+        },
+        "reconfigure": {
+          "title": "Change charger",
+          "description": "Stored password: {passwort}. An empty password keeps it, an empty address removes the access.",
+          "data": {
+            "geraet": "Charge point ID (OCPP)",
+            "laden_schalter": "Charging on/off switch",
+            "verfuegbar_schalter": "Availability switch",
+            "status": "Connector status",
+            "leistung": "Charging power",
+            "strom": "Charging current",
+            "zaehler": "Meter reading",
+            "sitzung": "Energy this session",
+            "transaktion": "Transaction",
+            "stoppgrund": "Reason charging last stopped",
+            "soc": "State of charge reported by the charger",
+            "merkmale": "Charger features",
+            "einheit": "Charging rate unit",
+            "freigabe": "Charging permission display",
+            "zugang_adresse": "Address of the charger's interface",
+            "zugang_benutzer": "User",
+            "zugang_passwort": "Password"
+          },
+          "data_description": {
+            "geraet": "The ID (charge point id) the charger uses in the OCPP integration.",
+            "laden_schalter": "FOXhome starts and pauses charging with it.",
+            "verfuegbar_schalter": "The availability of the charger in the OCPP integration.",
+            "status": "Whether a car is plugged in, charging or waiting.",
+            "leistung": "The power the charger is delivering.",
+            "strom": "The current the charger is delivering.",
+            "zaehler": "The charger's meter in kWh; it only rises.",
+            "sitzung": "The energy since the car was plugged in.",
+            "transaktion": "The running transaction (0 means none).",
+            "stoppgrund": "Why the last charge ended.",
+            "soc": "Only some cars report it through the charger.",
+            "merkmale": "What the charger supports.",
+            "einheit": "The charger's answer when asked for its setting.",
+            "freigabe": "A toggle helper where FOXhome shows whether charging is allowed.",
+            "zugang_adresse": "Host or IP of the charger, a port is allowed, without https:// and without a path. Only for chargers with their own interface; empty means no access.",
+            "zugang_benutzer": "Empty means the charger's default user.",
+            "zugang_passwort": "Never shown in the form. Empty keeps the stored one."
+          }
+        }
+      },
+      "error": {
+        "keine_kennung": "Please enter the ID without dots, commas or spaces.",
+        "fehlt": "FOXhome needs this.",
+        "keine_sensor": "Please choose a sensor.",
+        "keine_switch": "Please choose a switch.",
+        "keine_input_boolean": "Please choose a toggle helper.",
+        "keine_adresse": "Please enter only a host or IP (a port is fine), without https://, path or spaces.",
+        "passwort_fehlt": "With an address, the access needs a password."
+      },
+      "abort": {
+        "nicht_bereit": "FOXhome has not updated its setup yet. Please try again after the next Home Assistant start.",
+        "schon_da": "There is already a charger. You can change or remove it.",
+        "reconfigure_successful": "The charger has been changed.",
+        "already_configured": "There is already a charger."
+      }
+    },
+    "auto": {
+      "entry_type": "Car",
+      "initiate_flow": {
+        "user": "Add car",
+        "reconfigure": "Change car"
+      },
+      "step": {
+        "user": {
+          "title": "Add car",
+          "description": "FOXcar charges the car through the wallbox. Name, model and the charge level from the app in the car are required; every other source is optional, without it only what comes from it is missing (no logbook without a tracker, no trips in a calendar without a calendar). This creates the device “FOXcar”.",
+          "data": {
+            "name": "Name",
+            "modell": "Model",
+            "app": "Charge level from the app in the car",
+            "app_ladestatus": "Charging status from the app in the car",
+            "app_reichweite": "Range from the app in the car",
+            "tibber": "Charge level from the car",
+            "auto_ziel": "Charge target in the car",
+            "auto_laedt": "Car is charging",
+            "eu_km": "Mileage from the EU data",
+            "tracker": "Tracker",
+            "bewegung": "Motion",
+            "zuendung": "Ignition",
+            "tempo": "Speed",
+            "bordspannung": "Battery voltage",
+            "km_stand": "Mileage",
+            "iphone": "Phone",
+            "adresse": "Address from the phone",
+            "kalender": "Logbook"
+          },
+          "data_description": {
+            "name": "What the car is called in the notifications.",
+            "modell": "Shown in the notifications about the 12 V battery.",
+            "app": "The charge level reported by the Home Assistant app in the car (%).",
+            "app_ladestatus": "For the notification after a charging pause.",
+            "app_reichweite": "For the notification after a charging pause.",
+            "tibber": "The charge level as the car itself reports it, in whole percent.",
+            "auto_ziel": "The charge target set in the car (%).",
+            "auto_laedt": "The car reports whether it is charging.",
+            "eu_km": "The mileage from the car's EU data. FOXhome aligns the tracker with it.",
+            "tracker": "The tracker in the car: location, ignition and odometer.",
+            "bewegung": "Whether the car is moving (from the tracker).",
+            "zuendung": "Whether the ignition is on (from the tracker).",
+            "tempo": "The speed in km/h (from the tracker).",
+            "bordspannung": "The voltage of the 12 V battery in V.",
+            "km_stand": "The tracker's mileage including the alignment.",
+            "iphone": "The phone that travels along. The logbook takes its location.",
+            "adresse": "The address the phone reports for its location.",
+            "kalender": "The calendar FOXhome adds the trips to."
+          }
+        },
+        "reconfigure": {
+          "title": "Change car",
+          "description": "Where FOXcar reads from and where it writes the logbook. Name, model and the charge level from the app are required; without another source only what comes from it is missing. The car's other entries (the notification ID and the templates) stay as they are.",
+          "data": {
+            "name": "Name",
+            "modell": "Model",
+            "app": "Charge level from the app in the car",
+            "app_ladestatus": "Charging status from the app in the car",
+            "app_reichweite": "Range from the app in the car",
+            "tibber": "Charge level from the car",
+            "auto_ziel": "Charge target in the car",
+            "auto_laedt": "Car is charging",
+            "eu_km": "Mileage from the EU data",
+            "tracker": "Tracker",
+            "bewegung": "Motion",
+            "zuendung": "Ignition",
+            "tempo": "Speed",
+            "bordspannung": "Battery voltage",
+            "km_stand": "Mileage",
+            "iphone": "Phone",
+            "adresse": "Address from the phone",
+            "kalender": "Logbook"
+          },
+          "data_description": {
+            "name": "What the car is called in the notifications.",
+            "modell": "Shown in the notifications about the 12 V battery.",
+            "app": "The charge level reported by the Home Assistant app in the car (%).",
+            "app_ladestatus": "For the notification after a charging pause.",
+            "app_reichweite": "For the notification after a charging pause.",
+            "tibber": "The charge level as the car itself reports it, in whole percent.",
+            "auto_ziel": "The charge target set in the car (%).",
+            "auto_laedt": "The car reports whether it is charging.",
+            "eu_km": "The mileage from the car's EU data. FOXhome aligns the tracker with it.",
+            "tracker": "The tracker in the car: location, ignition and odometer.",
+            "bewegung": "Whether the car is moving (from the tracker).",
+            "zuendung": "Whether the ignition is on (from the tracker).",
+            "tempo": "The speed in km/h (from the tracker).",
+            "bordspannung": "The voltage of the 12 V battery in V.",
+            "km_stand": "The tracker's mileage including the alignment.",
+            "iphone": "The phone that travels along. The logbook takes its location.",
+            "adresse": "The address the phone reports for its location.",
+            "kalender": "The calendar FOXhome adds the trips to."
+          }
+        }
+      },
+      "error": {
+        "fehlt": "FOXhome needs this.",
+        "keine_sensor": "Please choose a sensor.",
+        "keine_binary_sensor": "Please choose a binary sensor.",
+        "keine_device_tracker": "Please choose a tracker.",
+        "keine_calendar": "Please choose a calendar."
+      },
+      "abort": {
+        "nicht_bereit": "FOXhome has not updated its setup yet. Please try again after the next Home Assistant start.",
+        "schon_da": "There is already a car. You can change it with “Reconfigure”.",
+        "wallbox_fehlt": "FOXcar charges through the wallbox. Please add the wallbox first.",
+        "reconfigure_successful": "The car has been changed."
+      }
+    },
+    "speicher": {
+      "entry_type": "Storage",
+      "initiate_flow": {
+        "user": "Add storage",
+        "reconfigure": "Change storage"
+      },
+      "step": {
+        "user": {
+          "title": "Add storage",
+          "description": "A home battery for the house and storage calculation (FOXsun), at most {hoechstens}. One entity per field; capacity, floor, upper limit and rated power also take a number instead of an entity (the entity wins). Grid meter and charge target are under “Reconfigure”.",
+          "data": {
+            "name": "Name",
+            "ladestand": "Charge level",
+            "kapazitaet": "Capacity",
+            "kapazitaet_zahl": "Capacity as a number",
+            "inhalt": "Usable content",
+            "boden": "Floor",
+            "boden_zahl": "Floor as a number",
+            "obergrenze": "Upper limit",
+            "obergrenze_zahl": "Upper limit as a number",
+            "sonne": "Own modules",
+            "laden": "Charging power",
+            "entladen": "Discharging power",
+            "abgabe": "Rated discharge power",
+            "abgabe_zahl": "Rated power as a number"
+          },
+          "data_description": {
+            "name": "The storage's name in FOXhome.",
+            "ladestand": "The charge level in %. It cannot be changed later: another charge level is a new storage.",
+            "kapazitaet": "The capacity as an entity, in kWh or Wh.",
+            "kapazitaet_zahl": "The capacity in kWh, if there is no entity for it.",
+            "inhalt": "The usable content in kWh or Wh; empty: capacity × (charge level − floor).",
+            "boden": "The floor in % as an entity; the storage discharges nothing below it.",
+            "boden_zahl": "The floor in %, if there is no entity for it; empty: 10.",
+            "obergrenze": "The upper limit in % as an entity; the storage charges nothing above it.",
+            "obergrenze_zahl": "The upper limit in %, if there is no entity for it; empty: 100.",
+            "sonne": "The power of its own modules in W or kW; with it, the storage has its own modules.",
+            "laden": "The battery charging power in W or kW, from 0.",
+            "entladen": "The battery discharging power in W or kW, from 0.",
+            "abgabe": "The rated discharge power as an entity, in W or kW.",
+            "abgabe_zahl": "The rated discharge power in W, if there is no entity for it."
+          }
+        },
+        "reconfigure": {
+          "title": "Change storage",
+          "description": "Charge level: {ladestand}. It stays, because it identifies the storage; for another one, remove the storage and add it again. One entity per field; capacity, floor, upper limit and rated power also take a number instead of an entity (the entity wins).",
+          "data": {
+            "name": "Name",
+            "kapazitaet": "Capacity",
+            "kapazitaet_zahl": "Capacity as a number",
+            "inhalt": "Usable content",
+            "boden": "Floor",
+            "boden_zahl": "Floor as a number",
+            "obergrenze": "Upper limit",
+            "obergrenze_zahl": "Upper limit as a number",
+            "sonne": "Own modules",
+            "laden": "Charging power",
+            "entladen": "Discharging power",
+            "abgabe": "Rated discharge power",
+            "abgabe_zahl": "Rated power as a number"
+          },
+          "data_description": {
+            "name": "The storage's name in FOXhome.",
+            "kapazitaet": "The capacity as an entity, in kWh or Wh.",
+            "kapazitaet_zahl": "The capacity in kWh, if there is no entity for it.",
+            "inhalt": "The usable content in kWh or Wh; empty: capacity × (charge level − floor).",
+            "boden": "The floor in % as an entity; the storage discharges nothing below it.",
+            "boden_zahl": "The floor in %, if there is no entity for it; empty: 10.",
+            "obergrenze": "The upper limit in % as an entity; the storage charges nothing above it.",
+            "obergrenze_zahl": "The upper limit in %, if there is no entity for it; empty: 100.",
+            "sonne": "The power of its own modules in W or kW; with it, the storage has its own modules.",
+            "laden": "The battery charging power in W or kW, from 0.",
+            "entladen": "The battery discharging power in W or kW, from 0.",
+            "abgabe": "The rated discharge power as an entity, in W or kW.",
+            "abgabe_zahl": "The rated discharge power in W, if there is no entity for it."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Please enter a name.",
+        "name_vergeben": "A storage with this name already exists.",
+        "ladestand_fehlt": "Please choose the charge level.",
+        "ladestand_vergeben": "There is already a storage for this charge level.",
+        "keine_sensor": "Please choose a sensor.",
+        "keine_entitaet": "Please choose a sensor or a number entity (number, input_number).",
+        "ausser_bereich": "The number is outside the allowed range."
+      },
+      "abort": {
+        "nicht_bereit": "The setup is not yet up to date for storages. The upgrade has not worked yet; the next start of Home Assistant tries again.",
+        "zu_viele": "There are already {hoechstens} storages; FOXhome does not calculate more.",
+        "reconfigure_successful": "The storage has been changed.",
+        "already_configured": "There is already a storage for this charge level."
+      }
+    },
+    "sonne": {
+      "entry_type": "Solar surface",
+      "initiate_flow": {
+        "user": "Add solar surface",
+        "reconfigure": "Change solar surface"
+      },
+      "step": {
+        "user": {
+          "title": "Add solar surface",
+          "description": "A surface with solar modules for the forecast. The forecast adds up all surfaces, at the home location of Home Assistant and with the weather data of Open-Meteo. Orientation: 0 = south, −90 = east, 90 = west, 180 = north.",
+          "data": {
+            "name": "Name",
+            "kwp": "Power",
+            "neigung": "Tilt",
+            "ausrichtung": "Orientation",
+            "sonne_ab": "Sun from",
+            "sonne_bis": "Sun until"
+          },
+          "data_description": {
+            "name": "The name of the surface in FOXhome.",
+            "kwp": "The peak power of the modules on this surface in kWp.",
+            "neigung": "The tilt of the modules in degrees: 0 is flat, 90 is vertical.",
+            "ausrichtung": "Where the modules face, in degrees: 0 south, −90 east, 90 west, 180 north.",
+            "sonne_ab": "Optional: From this hour on, sun falls on the surface, for example when the house casts a shadow in the morning. Empty: no limit.",
+            "sonne_bis": "Optional: Until this hour, sun falls on the surface. Empty: no limit."
+          }
+        },
+        "reconfigure": {
+          "title": "Change solar surface",
+          "description": "After saving, the forecast uses the new values. Orientation: 0 = south, −90 = east, 90 = west, 180 = north.",
+          "data": {
+            "name": "Name",
+            "kwp": "Power",
+            "neigung": "Tilt",
+            "ausrichtung": "Orientation",
+            "sonne_ab": "Sun from",
+            "sonne_bis": "Sun until"
+          },
+          "data_description": {
+            "name": "The name of the surface in FOXhome.",
+            "kwp": "The peak power of the modules on this surface in kWp.",
+            "neigung": "The tilt of the modules in degrees: 0 is flat, 90 is vertical.",
+            "ausrichtung": "Where the modules face, in degrees: 0 south, −90 east, 90 west, 180 north.",
+            "sonne_ab": "Optional: From this hour on, sun falls on the surface, for example when the house casts a shadow in the morning. Empty: no limit.",
+            "sonne_bis": "Optional: Until this hour, sun falls on the surface. Empty: no limit."
+          }
+        }
+      },
+      "error": {
+        "name_fehlt": "Please enter a name.",
+        "name_vergeben": "A surface with this name already exists.",
+        "fehlt": "Please enter a number.",
+        "ausser_bereich": "The number is outside the allowed range.",
+        "bis_vor_ab": "The end must be after the start."
+      },
+      "abort": {
+        "nicht_bereit": "The setup is not yet up to date for surfaces. The upgrade has not worked yet; the next start of Home Assistant tries again.",
+        "reconfigure_successful": "The surface has been changed.",
+        "already_configured": "This surface already exists."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "FOXhome calculates and switches itself: FOXcar with charge estimate, notifications, charging and trip log, the wallbox, FOXdev with the appliances and FOXsun with history, forecast, house and storage figures. Only the fallback target is set here: the charge target when the car reports none and there is no last value. What the home has once is under “Reconfigure”; storages, the wallbox and appliances are parts of the setup, the part “Wallbox” also holds the address and login of the wallbox. For an entry whose upgrade has not worked yet they are still here (the password is never shown).",
+        "data": {
+          "rueckfall_ziel": "Fallback target in % (charge target when the car reports none)",
+          "elli_adresse": "Wallbox address (local interface, for the phase selection)",
+          "elli_benutzer": "Wallbox user (service access; empty: technician)",
+          "elli_passwort": "Wallbox password (leave empty to keep the stored one)",
+          "speicher_einstellen": "Configure storage (grid meter and charge target of the house and storage calculation; continues to the next step)"
+        }
+      },
+      "speicher": {
+        "title": "Storage",
+        "description": "Where FOXhome takes grid, solar and storage from for house consumption, storage values and the house and storage figures: from the entities of this and the following steps. Either completely empty (no grid meter, 0 storages: FOXhome then does not calculate house and storage) or with a grid meter and at least one storage.",
+        "data": {
+          "speicher_netz": "Grid meter (power, + import, − export)",
+          "speicher_ladeziel": "Storage charge target in %",
+          "speicher_anzahl": "Number of storages (0 to 4)"
+        }
+      },
+      "speicher_netz": {
+        "title": "Grid meter and charge target",
+        "description": "The house and storage calculation (FOXsun) takes grid and storage from entities. The storages are parts of the setup (added: {speicher}; add, change and remove them at FOXhome under “Storage”). Either without storages and without a grid meter (FOXhome then does not calculate house and storage) or with storages and a grid meter.",
+        "data": {
+          "speicher_netz": "Grid meter (power, + import, − export)",
+          "speicher_ladeziel": "Storage charge target in %"
+        }
+      },
+      "speicher_eintrag": {
+        "title": "Storage {nummer} of {anzahl}",
+        "description": "One entity per field; capacity, floor, upper limit and rated power also take a number instead of an entity (the entity wins). Without a content entity, capacity × (charge level − floor) applies. With a solar entity the storage has its own modules. Power in W or kW, energy in kWh or Wh.",
+        "data": {
+          "ladestand": "Charge level (%)",
+          "kapazitaet": "Capacity (entity, kWh)",
+          "kapazitaet_zahl": "Capacity as a number (kWh)",
+          "inhalt": "Usable content (entity, kWh; empty: from capacity, charge level and floor)",
+          "boden": "Floor (entity, %; it discharges nothing below)",
+          "boden_zahl": "Floor as a number (%; empty: 10)",
+          "obergrenze": "Upper limit (entity, %; it charges nothing above)",
+          "obergrenze_zahl": "Upper limit as a number (%; empty: 100)",
+          "sonne": "Power of its own modules (W)",
+          "laden": "Battery charging power (W, from 0)",
+          "entladen": "Battery discharging power (W, from 0)",
+          "abgabe": "Rated discharge power (entity, W)",
+          "abgabe_zahl": "Rated discharge power as a number (W)"
+        }
+      }
+    },
+    "error": {
+      "netz_fehlt": "Storages need the grid meter (or 0 storages and no grid meter).",
+      "keine_speicher": "A grid meter needs at least one storage (or leave the grid meter empty).",
+      "speicher_fehlen": "A grid meter needs at least one storage: add a storage first (or leave the grid meter empty)."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      }
+    },
+    "switch": {
+      "hauptschalter": {
+        "name": "Main switch"
+      }
+    },
+    "number": {
+      "suchfenster": {
+        "name": "Search window"
+      },
+      "zyklusdauer": {
+        "name": "Cycle duration"
+      }
+    }
+  },
+  "services": {
+    "get_access_log": {
+      "name": "Query access log",
+      "description": "Returns the NFC access events of the last hours: time, tag name and reader. Source are the recorder's tag_scanned events, read only. The two events of a single HomeKey tap are merged into one. An entry means \"tag presented\", not necessarily \"door opened\".",
+      "fields": {
+        "hours": {
+          "name": "Period",
+          "description": "How many hours back (default 24, at most 720)."
+        },
+        "limit": {
+          "name": "Count",
+          "description": "At most this many entries, newest first (default 20)."
+        }
+      }
+    },
+    "get_solar_forecast_history": {
+      "name": "Query solar forecast accuracy",
+      "description": "Returns for each calendar day the morning forecast at the time (first value from 06:00 local time) and the measured daily yield from FOXhome's own energy history.",
+      "fields": {
+        "start_date": {
+          "name": "Start date",
+          "description": "First day (inclusive), format YYYY-MM-DD."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "First day that is no longer returned, format YYYY-MM-DD."
+        }
+      }
+    },
+    "set_foxplugs": {
+      "name": "Configure FOXdev",
+      "description": "Writes the FOXdev settings: main switch, device list, search window and test mode. The next cycle uses them.",
+      "fields": {
+        "foxplugs_active": {
+          "name": "Active",
+          "description": "The main switch (off = manual mode, each socket on once)."
+        },
+        "foxplugs_devices": {
+          "name": "Devices (JSON)",
+          "description": "The device list as JSON. Once the appliances are part of the setup (FOXhome “Add appliance”), the action rejects it."
+        },
+        "search_window_hours": {
+          "name": "Search window (hours)",
+          "description": "How far ahead FOXdev looks for the best window."
+        },
+        "foxplugs_dry_run": {
+          "name": "Test mode",
+          "description": "Only logs what would be switched, without switching."
+        }
+      }
+    },
+    "set_foxplugs_device_override": {
+      "name": "FOXdev control device manually",
+      "description": "Sets or clears the manual control of a device.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "override": {
+          "name": "Mode",
+          "description": "Empty means back to automatic."
+        },
+        "manual_duration_slots_override": {
+          "name": "Fixed duration (slots)",
+          "description": "Instead of the learned one."
+        },
+        "enabled": {
+          "name": "Participation active",
+          "description": "Whether FOXdev plans the device."
+        },
+        "allow_battery_supply": {
+          "name": "Allow storage supply",
+          "description": "Whether the device may also run from the home storage."
+        }
+      }
+    },
+    "reset_foxplugs_learning": {
+      "name": "FOXdev reset learning",
+      "description": "Discards what was learned for a program or a whole device. Responds with the deleted rows.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "programm": {
+          "name": "Program",
+          "description": "ID or name from the program list, or \"alle\" for the whole device."
+        }
+      }
+    },
+    "set_foxplugs_program": {
+      "name": "FOXdev select program",
+      "description": "Tells FOXdev which program is running or should run next.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "programm": {
+          "name": "Program",
+          "description": "ID or name from the program list; empty clears the choice."
+        }
+      }
+    },
+    "foxplugs_befehl": {
+      "name": "FOXdev command",
+      "description": "An operating command for a device. The response carries angenommen, grund and the situation after an immediate cycle.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "befehl": {
+          "name": "Command",
+          "description": "What FOXdev should do with the device."
+        },
+        "fertig_um": {
+          "name": "Done by",
+          "description": "Only for appointment (ISO 8601, without zone local time)."
+        },
+        "programm": {
+          "name": "Program",
+          "description": "ID or name from the program list."
+        }
+      }
+    },
+    "set_foxplugs_sperre": {
+      "name": "FOXdev lock per device",
+      "description": "Arms or releases the lock of a device. The response names the state afterwards.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "aktiv": {
+          "name": "Lock armed",
+          "description": "On = armed, off = released."
+        }
+      }
+    },
+    "foxplugs_programm": {
+      "name": "FOXdev maintain programs",
+      "description": "Maintains the program list of a device. The response carries angenommen, grund, programm_id and the program list afterwards.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "aktion": {
+          "name": "Action",
+          "description": "What should happen to the program."
+        },
+        "programm_id": {
+          "name": "Program ID",
+          "description": "For every action except create."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name of the program."
+        },
+        "stellung": {
+          "name": "Dial position",
+          "description": "Where the dial on the appliance stands."
+        },
+        "dauer_min_von": {
+          "name": "Nominal duration from (minutes)",
+          "description": "Lower bound of the nominal duration."
+        },
+        "dauer_min_bis": {
+          "name": "Nominal duration to (minutes)",
+          "description": "Upper bound of the nominal duration."
+        }
+      }
+    },
+    "foxdev_voreinstellungen": {
+      "name": "FOXdev presets per device",
+      "description": "Override the class values for one device: window, earliest start, quiet period, start-up, reload period. Without values it only reads. The response names, per value, whether it comes from the device or the class.",
+      "fields": {
+        "device_key": {
+          "name": "Device key (legacy)",
+          "description": "The switch entity of the socket. Only for older calls; otherwise pick the device as target."
+        },
+        "fenster_stunden": {
+          "name": "Window",
+          "description": "How long after release a planned start may lie (washer 4.5 h, dishwasher 6 h). Not for the dryer."
+        },
+        "fruehestens_uhr": {
+          "name": "Earliest start",
+          "description": "No start before this full hour (washer 8). Not for the dryer."
+        },
+        "ruhe_von_uhr": {
+          "name": "Quiet period from",
+          "description": "Start of the quiet period, 12 to 23: the whole run stays outside it (washer 22). Only together with its end."
+        },
+        "ruhe_bis_uhr": {
+          "name": "Quiet period until",
+          "description": "End of the quiet period, 0 to 12 (washer 7). Only together with its start."
+        },
+        "anlauf_minuten": {
+          "name": "Start-up",
+          "description": "How long the switched-on socket may stay silent until the machine starts (washer 15 min, dishwasher 20 min); the dryer's socket waits for the reload period instead."
+        },
+        "umladefrist_minuten": {
+          "name": "Reload period",
+          "description": "How long the dryer's socket waits for the laundry to be moved over (60 min). Dryer only."
+        },
+        "zuruecksetzen": {
+          "name": "Reset",
+          "description": "First clear all of the device's own values; the class applies again."
+        }
+      }
+    },
+    "ladestand_setzen": {
+      "name": "Set state of charge",
+      "description": "Corrects the car's state of charge by hand: FOXcar continues from this value from now on (anchor with the source “by hand”). Meant for when the estimate is off and the car reports no fresh value.",
+      "fields": {
+        "prozent": {
+          "name": "State of charge",
+          "description": "The state of charge in percent, 0 to 100, as the car shows it."
+        }
+      }
+    }
+  },
+  "selector": {
+    "befehl": {
+      "options": {
+        "programm_waehlen": "Select program",
+        "automatik": "Automatic",
+        "termin": "Appointment (done by)",
+        "jetzt": "Start now",
+        "abbrechen": "Cancel",
+        "sonne_morgen": "Sun tomorrow",
+        "trocknen": "Dry",
+        "nicht_trocknen": "Do not dry"
+      }
+    },
+    "aktion": {
+      "options": {
+        "anlegen": "Create",
+        "aendern": "Change",
+        "ausblenden": "Hide",
+        "einblenden": "Show",
+        "loeschen": "Delete",
+        "dauer_uebernehmen": "Adopt suggested duration"
+      }
+    },
+    "override": {
+      "options": {
+        "start": "Start",
+        "pause": "Pause",
+        "arm": "Arm",
+        "run_now": "Run now"
+      }
+    },
+    "klasse": {
+      "options": {
+        "washer": "Washing machine",
+        "dryer": "Dryer",
+        "dishwasher": "Dishwasher"
+      }
+    }
+  }
+}

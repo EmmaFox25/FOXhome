@@ -1,0 +1,79 @@
+# FOXhome: Vorlage für das Dashboard eines neuen Haushalts
+#
+# Anlegen: Einstellungen > Dashboards > „Dashboard hinzufügen“ > „Neues Dashboard von Grund auf“, Pfad foxhome-dashboard (bei einem
+# anderen Pfad unten bei jeder Karte „dashboard“ anpassen). Dann im Dashboard „Bearbeiten“ > Menü > „Raw-Konfigurationseditor“, den
+# Inhalt durch diese Datei ersetzen und speichern. Eine Ressource braucht es nicht: FOXhome liefert die Karten selbst aus.
+#
+# Was die Karten zeigen, kommt aus der Einrichtung von FOXhome (Teileliste): Sonne, Speicher, Auto, Wallbox und Geräte samt Namen und
+# Quellen. Die Seiten erscheinen nach den Teilen, die es gibt. Persönliches (Logos, Bilder, Titel, Preise) steht nur hier, nie in der
+# Karte. Zeilen mit „#“ vor dem Schlüssel sind wahlweise: Raute weg, Wert eintragen. Ohne sie gelten neutrale Vorgaben: kein Logo,
+# kein Bild, keine Euro-Beträge, die Anlage gezeichnet, das Auto heißt wie in der Einrichtung, sonst „Auto“.
+# Eine Einstellung gilt für die Karte, in der sie steht; die Übersicht reicht ihre an ihre Spalten weiter. Wer eine Einstellung auf
+# allen Seiten will (etwa logo_basis oder preis), trägt sie in jede FOXhome-Karte ein.
+# Für den Umzug von älteren Helfern kennt die Karte noch toepfe, toepfe_vorgaenger, ab_wallbox, standort und auto (Beschreibung in
+# custom_components/foxhome/frontend/foxhome-karten.js); ein neuer Haushalt braucht sie nicht.
+views:
+  - title: Übersicht
+    path: uebersicht
+    icon: mdi:view-dashboard-outline
+    type: panel
+    cards:
+      - type: custom:foxhome-uebersicht-card
+        dashboard: foxhome-dashboard
+        # logo_basis: /local/foxhome/          # Ordner mit eigenen Logos und Bildern (/config/www/foxhome ist /local/foxhome/)
+        # seiten: [uebersicht, sun, car, dev, haus]   # Seiten in der Leiste (ohne: nach den Teilen der Einrichtung)
+        # muell:                               # Müllabfuhr: je Tonne Entität mit den Terminen, Wort und Farbe
+        #   - [sensor.restmuell, Restmüll, "#7f8c8d"]
+        # bahn: sensor.naechste_abfahrten      # die nächsten Abfahrten, dazu wahlweise bahn_zeit
+  - title: FOXsun
+    path: foxsun
+    icon: mdi:solar-power
+    type: panel
+    cards:
+      - type: custom:foxhome-sun-card
+        dashboard: foxhome-dashboard
+        ansicht: seite
+        # anlage_bild: /local/foxhome/anlage.webp     # Bild des Speichers im Energiefluss (ohne: gezeichnet)
+        # verlauf_ab: "2026-01-01"                    # ab wann FOXsun Verläufe zeigt (ohne: Tag der Einrichtung)
+        # strings:                                    # PV-Strings im Energiefluss: je name, farbe und sensoren (Leistung in W oder kW)
+        #   - name: Süd
+        #     farbe: "#f5a623"
+        #     sensoren: [sensor.pv_sued_leistung]
+  - title: FOXcar
+    path: foxcar
+    icon: mdi:car-electric
+    type: panel
+    cards:
+      - type: custom:foxhome-car-card
+        dashboard: foxhome-dashboard
+        ansicht: seite
+        # auto_titel: Mein Auto                       # Titel der Seite (ohne: Modell, sonst Name aus der Einrichtung)
+        # auto_icon: mdi:car-electric                 # Zeichen des Autos im Energiefluss und auf der Karte im Fenster Standort
+        # preis: input_number.strompreis              # Arbeitspreis in ct/kWh; ohne preis und preis_verlauf keine Euro-Beträge
+        # preis_verlauf: sensor.strompreis_je_stunde  # Preis je Stunde, geht dem festen Preis vor
+        # rueckblick_ab: "2026-01-01"                 # ab wann FOXcar zurückblättert und zählt (ohne: Tag der Einrichtung)
+        # box_licht:                                  # was die Leuchte der Wallbox zeigt (ohne: keine Zeile Licht im Fenster Wallbox)
+        #   laedt: blau
+        #   pause: grün
+        #   startet: weiß blinkend
+        #   update: lila
+        #   stoerung: rot
+  - title: FOXdev
+    path: foxdev
+    icon: mdi:washing-machine
+    type: panel
+    cards:
+      - type: custom:foxhome-dev-card
+        dashboard: foxhome-dashboard
+        ansicht: seite
+  - title: Haus
+    path: haus
+    icon: mdi:home-outline
+    type: panel
+    cards:
+      - type: custom:foxhome-haus-card
+        dashboard: foxhome-dashboard
+        ansicht: seite
+        # rechner:                                    # Rechner an einer Steckdose: schalter (switch.*), wahlweise name und laeuft
+        #   - name: PC
+        #     schalter: switch.pc_steckdose

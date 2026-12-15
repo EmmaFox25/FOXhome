@@ -1,0 +1,47 @@
+"""Faehrt die Suiten des oeffentlichen Repos und zaehlt zusammen.
+
+Gruen heisst: jede erwartete Suite lief, jede mit Exit-Code 0, und zusammen mindestens MINDEST_ZUSICHERUNGEN (tests/_laeufer.py).
+Die Pruefungen sprechen von einem erfundenen Haushalt: tests/_anlage_probe.py steht fuer die Werte einer Anlage, die im Repo fehlen
+(custom_components/foxhome/anlage.py), und tests/_ha_attrappe.py fuer Home Assistant. Sie brauchen nur Python 3.14 mit seiner
+Standardbibliothek, kein Home Assistant und kein Netz.
+
+Aufruf (vom Repo aus):  python3.14 -I tests/run_all.py
+
+(Im privaten Repo heisst diese Datei tests/run_oeffentlich.py; die Ausfuhr legt sie als tests/run_all.py ab. Stufe 6c der Gliederung.)
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _laeufer  # noqa: E402
+
+PYTHON_MINDESTENS = (3, 14)
+ERWARTETE_SUITEN = [
+    "test_ablage_ort.py", "test_box.py", "test_dashboard_vorlage.py", "test_diagnose.py", "test_dialog_auto.py", "test_dialog_geraet.py", "test_dialog_haupt.py",
+    "test_dialog_sonne.py", "test_dialog_speicher.py", "test_dialog_wallbox.py", "test_einrichtung.py", "test_fahrtenbuch.py",
+    "test_foxcar_einstellungen.py", "test_geraete.py", "test_geraete_meldungen.py", "test_haus_speicher.py",
+    "test_haus_speicher_uebernahme.py", "test_haushalt.py", "test_karte_auslieferung.py", "test_laden.py", "test_ladestand.py",
+    "test_meldungen.py", "test_netz_haupt.py", "test_prognose.py", "test_prognose_uebernahme.py", "test_quellenweiche.py",
+    "test_riegel.py", "test_schatten.py", "test_schatten_geraete_meldungen.py", "test_schatten_meldungen.py",
+    "test_speicher_eigenschaften.py", "test_teile.py", "test_teileliste.py", "test_uebernahme.py", "test_uebernahme_box.py",
+    "test_uebernahme_geraete.py", "test_uebernahme_laden.py", "test_uebernahme_quellen.py", "test_verlauf.py",
+    "test_verlauf_uebernahme.py", "test_zutritte.py"]
+# Der Boden: die Zahl der Zusicherungen bei der ersten Ausfuhr (Stufe 6c). Er wird nur angehoben.
+# Stufe 6d (12.12.2026): dazu tests/test_dashboard_vorlage.py (6, mit dem oeffentlichen README) = 1749.
+# Stufe 6g (15.12.2026): dazu tests/test_dialog_sonne.py (17) und Teil I von tests/test_prognose_uebernahme.py (10) = 1776.
+# Stufe 6f (15.12.2026, ein Auto anlegen): tests/test_dialog_auto.py +6 = 1782.
+MINDEST_ZUSICHERUNGEN = 1782
+
+
+def main() -> int:
+    if sys.version_info[:2] < PYTHON_MINDESTENS:
+        print("Die Pruefungen brauchen Python %d.%d (wie Home Assistant), hier laeuft %d.%d" % (PYTHON_MINDESTENS + sys.version_info[:2]))
+        return 2
+    return _laeufer.main(ERWARTETE_SUITEN, MINDEST_ZUSICHERUNGEN)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
