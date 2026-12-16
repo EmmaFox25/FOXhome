@@ -33,7 +33,8 @@ ERWARTETE_SUITEN = [
 # Stufe 6d (12.12.2026): dazu tests/test_dashboard_vorlage.py (6, mit dem oeffentlichen README) = 1749.
 # Stufe 6g (15.12.2026): dazu tests/test_dialog_sonne.py (17) und Teil I von tests/test_prognose_uebernahme.py (10) = 1776.
 # Stufe 6f (15.12.2026, ein Auto anlegen): tests/test_dialog_auto.py +6 = 1782.
-MINDEST_ZUSICHERUNGEN = 1782
+# 16.12.2026 (das Icon, 0.20.1): tests/test_riegel.py +16, tests/test_karte_auslieferung.py +3 = 1801.
+MINDEST_ZUSICHERUNGEN = 1801
 
 
 def main() -> int:

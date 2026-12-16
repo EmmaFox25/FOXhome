@@ -8,6 +8,11 @@ Pruefsummen) steht nicht hier; ihn bringt das Ausfuhrskript mit, wenn es ihn hat
 Eine Zeile mit der Marke "riegel: erlaubt" ist von den oeffentlichen Mustern ausgenommen (etwa eine Pruefsumme von Code); der private
 Teil prueft sie trotzdem.
 
+Ein PNG (seit 16.12.2026 das Icon unter custom_components/foxhome/brand/) ist keine Textdatei. Daran prueft der Riegel den Aufbau: nur
+Bildbloecke (IHDR, PLTE, tRNS, IDAT, IEND), IHDR zuerst, jede Pruefsumme stimmt, hinter IEND nichts mehr. Text, EXIF, ein ICC-Profil oder
+angehaengte Bytes, also die Stellen, an denen in einem Bild Woerter stehen koennen, sind ein Fund. Was das Bild zeigt, sieht er nicht.
+Jede andere Datei, die kein Text ist, bleibt ein Fund.
+
 Aufruf:  python3 -I werkzeuge/riegel.py <datei oder ordner> ...     (Exit 1, wenn etwas gefunden wurde)
 """
 
@@ -15,7 +20,9 @@ from __future__ import annotations
 
 import os
 import re
+import struct
 import sys
+import zlib
 from typing import Callable, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 MARKE = "riegel: erlaubt"
@@ -57,6 +64,8 @@ def _base64_ok(t: str) -> bool:
 
 def _email_ok(t: str) -> bool:
     dom = t.rsplit("@", 1)[1].lower()
+    if re.fullmatch(r"\d+x\.(?:png|jpe?g|webp|gif|svg)", dom):  # seit 16.12.2026: ein Bild fuer hohe Aufloesung (icon@2x.png)
+        return False
     return not (dom in ("example.com", "example.org", "example.net") or dom.endswith(".example") or dom.endswith(".invalid"))
 
 
@@ -127,10 +136,44 @@ def pruefe_text(datei: str, text: str, zusatz: Optional[Zusatz] = None) -> List[
     return funde
 
 
-def pruefe_datei(pfad: str, name: Optional[str] = None, zusatz: Optional[Zusatz] = None) -> List[Fund]:
-    name = name or pfad
-    with open(pfad, "rb") as f:
-        roh = f.read()
+PNG_KOPF = b"\x89PNG\r\n\x1a\n"
+PNG_BLOECKE = (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND")
+
+
+def pruefe_png(name: str, roh: bytes) -> List[Fund]:
+    """Ein PNG nach seinem Aufbau (siehe oben); leer, wenn es nur Bilddaten enthaelt."""
+    def fund(text: str) -> List[Fund]:
+        return [Fund(name, 0, 0, "bild", text)]
+
+    if not roh.startswith(PNG_KOPF):
+        return fund("keine PNG-Datei")
+    i, erster = len(PNG_KOPF), True
+    while True:
+        if i + 12 > len(roh):
+            return fund("PNG abgeschnitten")
+        laenge, typ = struct.unpack(">I4s", roh[i:i + 8])
+        ende = i + 12 + laenge
+        if ende > len(roh):
+            return fund("PNG abgeschnitten")
+        art = typ.decode("ascii", "replace")
+        if struct.unpack(">I", roh[ende - 4:ende])[0] != zlib.crc32(roh[i + 4:ende - 4]):
+            return fund("Pruefsumme des Blocks %s falsch" % art)
+        if typ not in PNG_BLOECKE:
+            return fund("Block %s: erlaubt sind nur Bilddaten (%s)" % (art, ", ".join(b.decode() for b in PNG_BLOECKE)))
+        if (typ == b"IHDR") != erster:
+            return fund("IHDR muss der erste Block sein und darf nur einmal stehen")
+        erster, i = False, ende
+        if typ == b"IEND":
+            break
+    if i != len(roh):
+        return fund("%d Bytes hinter IEND" % (len(roh) - i))
+    return []
+
+
+def pruefe_roh(name: str, roh: bytes, zusatz: Optional[Zusatz] = None) -> List[Fund]:
+    """Eine Datei als Bytes: Text nach den Mustern, ein PNG (nach der Endung) nach seinem Aufbau, alles andere ist ein Fund."""
+    if name.lower().endswith(".png"):
+        return pruefe_png(name, roh)
     try:
         text = roh.decode("utf-8")
     except UnicodeDecodeError:
@@ -138,6 +181,11 @@ def pruefe_datei(pfad: str, name: Optional[str] = None, zusatz: Optional[Zusatz]
     if "\x00" in text:
         return [Fund(name, 0, 0, "binaer", "Nullbyte in der Datei")]
     return pruefe_text(name, text, zusatz)
+
+
+def pruefe_datei(pfad: str, name: Optional[str] = None, zusatz: Optional[Zusatz] = None) -> List[Fund]:
+    with open(pfad, "rb") as f:
+        return pruefe_roh(name or pfad, f.read(), zusatz)
 
 
 def dateien(wurzeln: Iterable[str]) -> List[str]:

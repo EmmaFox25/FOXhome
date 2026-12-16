@@ -76,7 +76,7 @@ python3.14 -I tests/run_all.py
 ```
 
 `werkzeuge/riegel.py` sucht in Dateien nach Adressen, Koordinaten, Schlüsseln und anderem, das nicht in ein öffentliches Repository
-gehört:
+gehört. Ein PNG wie das Icon prüft er an seinem Aufbau: nur Bilddaten, kein Text, keine Metadaten.
 
 ```
 python3.14 -I werkzeuge/riegel.py custom_components dashboard docs tests

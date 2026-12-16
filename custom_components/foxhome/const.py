@@ -1,7 +1,7 @@
 """Feste Werte von FOXhome."""
 
 DOMAIN = "foxhome"
-VERSION = "0.20.0"  # die Version der Geraete, wie "version" in manifest.json und VERSION der Karte (seit Stufe 6d eine Version;
+VERSION = "0.20.1"  # die Version der Geraete, wie "version" in manifest.json und VERSION der Karte (seit Stufe 6d eine Version;
 # tests/test_teile.py T10 vergleicht mit manifest.json, tests/test_karte_auslieferung.py KA09 die Karte)
 DATEI = "foxhome.db"  # die Ablage der Viertelstunden und Statuswechsel (kern/ablage.py)
 # Stufe 4e der Gliederung (11.12.2026): die Ablage liegt in HAs .storage (/config/.storage/foxhome.db); bis dahin lag sie im

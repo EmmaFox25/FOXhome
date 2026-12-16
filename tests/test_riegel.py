@@ -6,11 +6,15 @@ Laufzeit zusammengesetzt, damit diese Datei selbst keinen Fund enthaelt (RG05).
         (JWT, Bearer, Plattform-Schluessel, lange Hex- und Base64-Folgen, Zuweisung), E-Mail, Hostname im Heimnetz, Telefon, IBAN,
         Benutzerpfad, Strasse mit Hausnummer
   RG02  Harmloses bleibt still: Versionen, Uhrzeiten, Kommazahlen, 0.0.0.0 und 127.0.0.1, kurze Pruefsummen, Kennungen von FOXhome,
-        threading.local(), Woerter auf -strasse ohne Hausnummer, Adressen unter example.com, Konstanten in Grossbuchstaben
+        threading.local(), Woerter auf -strasse ohne Hausnummer, Adressen unter example.com, Konstanten in Grossbuchstaben; seit
+        16.12.2026 Bildnamen fuer hohe Aufloesung (wie das Icon), eine Adresse unter einer Domain wie 2x.de bleibt ein Fund
   RG03  die Marke "riegel: erlaubt" nimmt eine Zeile von den oeffentlichen Mustern aus; der Zusatz (privater Teil) prueft sie
         trotzdem; der Auszug ersetzt den Treffer
   RG04  keine Textdatei (kein UTF-8, Nullbyte) ist ein Fund
   RG05  der Riegel selbst und diese Datei sind ohne Fund
+  RG06  ein PNG (seit 16.12.2026, das Icon) zaehlt nach seinem Aufbau: nur Bilddaten ist ohne Fund; ein Text-, EXIF- oder ICC-Block,
+        Bytes hinter IEND, eine falsche Pruefsumme, ein abgeschnittenes Bild, IHDR nicht zuerst oder doppelt und ".png" ohne PNG sind
+        Funde; unter anderem Namen bleibt ein PNG "binaer"; die Bilder unter custom_components/foxhome/brand/ sind ohne Fund
 
 Aufruf (vom Repo aus):
     /opt/homebrew/bin/python3.14 -I -B tests/test_riegel.py
@@ -19,8 +23,10 @@ Aufruf (vom Repo aus):
 from __future__ import annotations
 
 import os
+import struct
 import sys
 import tempfile
+import zlib
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 WURZEL = os.path.dirname(HIER)
@@ -90,6 +96,9 @@ harmlos = [
 ]
 for zeile in harmlos:
     check("RG02 still: %s" % zeile[:40], not arten(zeile), sorted(arten(zeile)))
+bildnamen, adresse = "icon" + AT + "2x" + P + "png, logo" + AT + "3x" + P + "webp", "max" + AT + "2x" + P + "de"
+check("RG02 Bildnamen fuer hohe Aufloesung sind keine Adresse, eine Domain wie 2x.de bleibt ein Fund",
+      not arten(bildnamen) and "email" in arten(adresse), "%s %s" % (sorted(arten(bildnamen)), sorted(arten(adresse))))
 
 # RG03
 z = beispiele["ipv4"] + "  # " + riegel.MARKE
@@ -114,6 +123,45 @@ with tempfile.TemporaryDirectory() as tmp:
 for p in (RIEGEL_DATEI, os.path.abspath(__file__)):
     funde = riegel.pruefe_datei(p)
     check("RG05 ohne Fund: %s" % os.path.basename(p), not funde, riegel.bericht(funde))
+
+# RG06 (seit 16.12.2026): ein PNG nach seinem Aufbau
+def png(*bloecke: tuple, hinten: bytes = b"") -> bytes:
+    roh = riegel.PNG_KOPF
+    for typ, daten in bloecke:
+        roh += struct.pack(">I", len(daten)) + typ + daten + struct.pack(">I", zlib.crc32(typ + daten))
+    return roh + hinten
+
+
+def arten_roh(name: str, roh: bytes) -> list:
+    return [f.art for f in riegel.pruefe_roh(name, roh)]
+
+
+KOPF = (b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+DATEN = (b"IDAT", zlib.compress(b"\x00" * 5))
+ENDE = (b"IEND", b"")
+gut = png(KOPF, DATEN, ENDE)
+check("RG06 ein PNG nur mit Bilddaten ist ohne Fund", riegel.pruefe_roh("a.png", gut) == [], riegel.bericht(riegel.pruefe_roh("a.png", gut)))
+for typ in (b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"iCCP"):
+    check("RG06 ein Block %s ist ein Fund" % typ.decode(), arten_roh("a.png", png(KOPF, (typ, b"Kommentar\x00etwas"), DATEN, ENDE)) == ["bild"])
+check("RG06 Bytes hinter IEND sind ein Fund", arten_roh("a.png", png(KOPF, DATEN, ENDE, hinten=b"etwas")) == ["bild"])
+kaputt = bytearray(gut)
+kaputt[gut.index(b"IDAT") + 4] ^= 1  # das erste Byte der Bilddaten
+check("RG06 eine falsche Pruefsumme ist ein Fund", arten_roh("a.png", bytes(kaputt)) == ["bild"])
+check("RG06 ein abgeschnittenes PNG ist ein Fund", arten_roh("a.png", gut[:-6]) == ["bild"])
+check("RG06 IHDR nicht zuerst ist ein Fund", arten_roh("a.png", png(DATEN, KOPF, ENDE)) == ["bild"])
+check("RG06 IHDR doppelt ist ein Fund", arten_roh("a.png", png(KOPF, KOPF, DATEN, ENDE)) == ["bild"])
+check("RG06 .png ohne PNG ist ein Fund", arten_roh("a.png", b"nur Text") == ["bild"])
+check("RG06 ein PNG unter anderem Namen bleibt ein Fund 'binaer'", arten_roh("a.bin", gut) == ["binaer"])
+with tempfile.TemporaryDirectory() as tmp:
+    p = os.path.join(tmp, "b.png")
+    with open(p, "wb") as f:
+        f.write(gut)
+    check("RG06 pruefe_datei nimmt denselben Weg", riegel.pruefe_datei(p) == [])
+MARKE = os.path.join(WURZEL, "custom_components", "foxhome", "brand")
+bilder = sorted(os.path.join(MARKE, n) for n in os.listdir(MARKE) if n.endswith(".png")) if os.path.isdir(MARKE) else []
+funde = [f for b in bilder for f in riegel.pruefe_datei(b)]
+check("RG06 die Bilder unter custom_components/foxhome/brand/ sind ohne Fund (mindestens icon.png und icon@2x.png)",
+      len(bilder) >= 2 and not funde, riegel.bericht(funde) or str(bilder))
 
 print(f"{ZAHL - len(FEHLER)} von {ZAHL} bestanden")
 sys.exit(1 if FEHLER else 0)

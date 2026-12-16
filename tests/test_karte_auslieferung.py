@@ -23,6 +23,9 @@ der Browser), prueft werkzeuge/karte_ha.py in HA.
         Bilder (seit 5e auch anlage.webp) und die Musik-Bibliothek; die Karte holt sie seit 5e nur ueber logo_basis der Konfiguration (ohne Vorgabe
         im Code); manifest.json ordnet FOXhome nach frontend und http
   KA10  der Uebergang: die Karte meldet ihre Elemente nur an, wenn es sie noch nicht gibt (Ressource und Lader laden dieselbe Datei)
+  KA11  das Icon (seit 0.20.1, 16.12.2026): brand/ der Integration (HA zeigt es seit 2026.3 selbst) enthaelt genau icon.png mit
+        256 x 256 und icon@2x.png mit 512 x 512, je PNG in RGBA mit 8 Bit ohne Zeilensprung; freigestellt (Ecken durchsichtig, ein
+        Viertel der Flaeche deckend), beschnitten (die lange Seite beruehrt beide Raender) und auf der kurzen mittig
 
     /opt/homebrew/bin/python3.14 -I -B tests/test_karte_auslieferung.py
 """
@@ -37,8 +40,10 @@ import logging
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
+import zlib
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -238,6 +243,67 @@ check("KA10 der Uebergang: die Karte meldet ihre Elemente nur an, wenn es sie no
       quelle.count("customElements.define(") == 2 and "if (!customElements.get(name)) customElements.define(name, klasse);" in quelle
       and "if (!customElements.get(k.N" in quelle,
       str([z.strip()[:120] for z in quelle.splitlines() if "customElements.define(" in z]))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# KA11: das Icon (seit 0.20.1)
+# ---------------------------------------------------------------------------------------------------------------------
+def png_lesen(pfad: str):
+    """IHDR und die Deckkraft je Zeile eines PNG in RGBA mit 8 Bit, ohne Bibliothek (die fuenf Filter von PNG)."""
+    with open(pfad, "rb") as f:
+        roh = f.read()
+    i, kopf, idat = 8, None, b""
+    while i + 8 <= len(roh):
+        laenge, typ = struct.unpack(">I4s", roh[i:i + 8])
+        if typ == b"IHDR":
+            kopf = struct.unpack(">IIBBBBB", roh[i + 8:i + 21])
+        elif typ == b"IDAT":
+            idat += roh[i + 8:i + 8 + laenge]
+        i += 12 + laenge
+    if not kopf or kopf[2:] != (8, 6, 0, 0, 0):
+        return kopf, None
+    breite, hoehe = kopf[0], kopf[1]
+    daten, n, vorige, deckung = zlib.decompress(idat), breite * 4, bytearray(breite * 4), []
+    for y in range(hoehe):
+        art, z = daten[y * (n + 1)], bytearray(daten[y * (n + 1) + 1:(y + 1) * (n + 1)])
+        if art == 2:
+            z = bytearray((u + o) & 255 for u, o in zip(z, vorige))
+        elif art in (1, 3, 4):
+            for x in range(n):
+                a = z[x - 4] if x >= 4 else 0
+                if art == 1:
+                    z[x] = (z[x] + a) & 255
+                elif art == 3:
+                    z[x] = (z[x] + (a + vorige[x]) // 2) & 255
+                else:
+                    b, c = vorige[x], (vorige[x - 4] if x >= 4 else 0)
+                    p = a + b - c
+                    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                    z[x] = (z[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        deckung.append(bytes(z[3::4]))
+        vorige = z
+    return kopf, deckung
+
+
+MARKE = os.path.join(CODE, "brand")
+inhalt = sorted(os.listdir(MARKE)) if os.path.isdir(MARKE) else None
+check("KA11 das Icon: brand/ der Integration enthaelt genau icon.png und icon@2x.png", inhalt == ["icon.png", "icon@2x.png"], str(inhalt))
+for name, seite in (("icon.png", 256), ("icon@2x.png", 512)):
+    pfad = os.path.join(MARKE, name)
+    kopf, deckung = png_lesen(pfad) if os.path.exists(pfad) else (None, None)
+    befund = kopf
+    ok = kopf is not None and kopf[:2] == (seite, seite) and deckung is not None
+    if ok:
+        zeilen = [y for y, z in enumerate(deckung) if any(z)]
+        spalten = [x for x in range(seite) if any(z[x] for z in deckung)]
+        raender = (zeilen[0], seite - 1 - zeilen[-1], spalten[0], seite - 1 - spalten[-1])
+        ecken = (deckung[0][0], deckung[0][-1], deckung[-1][0], deckung[-1][-1])
+        voll = sum(z.count(255) for z in deckung)
+        oben, unten, links, rechts = raender
+        ok = (ecken == (0, 0, 0, 0) and voll >= seite * seite // 4
+              and ((oben == unten == 0 and abs(links - rechts) <= 1) or (links == rechts == 0 and abs(oben - unten) <= 1)))
+        befund = (kopf[:2], ecken, voll, raender)
+    check("KA11 das Icon: %s mit %d x %d, RGBA mit 8 Bit ohne Zeilensprung, freigestellt, beschnitten und mittig" % (name, seite, seite),
+          ok, str(befund))
 
 for eid in EINTRAEGE:
     TE.zentrale_vergessen(eid)
