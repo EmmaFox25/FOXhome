@@ -23,7 +23,7 @@ ERWARTETE_SUITEN = [
     "test_ablage_ort.py", "test_box.py", "test_dashboard_vorlage.py", "test_diagnose.py", "test_dialog_auto.py", "test_dialog_geraet.py", "test_dialog_haupt.py",
     "test_dialog_sonne.py", "test_dialog_speicher.py", "test_dialog_wallbox.py", "test_einrichtung.py", "test_fahrtenbuch.py",
     "test_foxcar_einstellungen.py", "test_geraete.py", "test_geraete_meldungen.py", "test_haus_speicher.py",
-    "test_haus_speicher_uebernahme.py", "test_haushalt.py", "test_karte_auslieferung.py", "test_laden.py", "test_ladestand.py",
+    "test_haus_speicher_uebernahme.py", "test_haushalt.py", "test_karte_auslieferung.py", "test_karte_probe.py", "test_laden.py", "test_ladestand.py",
     "test_meldungen.py", "test_netz_haupt.py", "test_prognose.py", "test_prognose_uebernahme.py", "test_quellenweiche.py",
     "test_riegel.py", "test_schatten.py", "test_schatten_geraete_meldungen.py", "test_schatten_meldungen.py",
     "test_speicher_eigenschaften.py", "test_teile.py", "test_teileliste.py", "test_uebernahme.py", "test_uebernahme_box.py",
@@ -43,6 +43,8 @@ ERWARTETE_SUITEN = [
 # 16.12.2026 (die Fahrtenbuch-Uebernahme oeffentlich): dazu tests/test_uebernahme_fahrtenbuch.py (60: Teil B auf erfundenen Faellen,
 # UF83 bis UF89 aus Teil C, Teil D; Teil A und UF80 bis UF82 mit den Faellen der Gegenprobe bleiben privat) = 1894 (gezaehlt in der
 # Ausfuhr: ausfuhr.py tests --arbeitsbaum, 42 Suiten).
+# 16.12.2026 (Kartenprobe ohne Browser): tests/test_karte_probe.py bringt mit node 34 ein, ohne node 0; der Boden rechnet nicht mit
+# ihr (die Suite prueft ihre Zahl selbst) und bleibt 1894.
 MINDEST_ZUSICHERUNGEN = 1894
 
 

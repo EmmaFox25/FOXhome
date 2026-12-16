@@ -75,6 +75,14 @@ Prüfungen.
 python3.14 -I tests/run_all.py
 ```
 
+Die Rechnungen der Karte (`custom_components/foxhome/frontend/foxhome-karten.js`) prüft eine eigene Probe mit erfundenen Werten,
+ohne Browser und ohne Pakete; sie braucht Node 18 oder neuer. `tests/run_all.py` fährt sie mit, wenn `node` da ist, sonst meldet
+die Suite sie als übersprungen.
+
+```
+node tests/karte_probe/rechnen.mjs
+```
+
 `werkzeuge/riegel.py` sucht in Dateien nach Adressen, Koordinaten, Schlüsseln und anderem, das nicht in ein öffentliches Repository
 gehört. Ein PNG wie das Icon prüft er an seinem Aufbau: nur Bilddaten, kein Text, keine Metadaten.
 
