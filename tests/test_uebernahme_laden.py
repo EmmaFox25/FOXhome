@@ -38,6 +38,11 @@ prueft er seitdem das neue Verhalten und belegt, was es nicht mehr gibt, als Feh
 der Einstellungen, kein alter Helfer) und UL25b (ohne die Einstellungen in der Quellenweiche setzt 3a den Lademodus nirgends: nicht
 gerufen, mit Fehler).
 
+Seit 16.12.2026 (toter Code seit 5c2b geraeumt): 3a hoert nicht mehr auf die Ausloesungen der 3 Automationen (UL11) und fuehrt kein
+"gefolgt" mehr (UL54, UL55). Neu ist UL25c: was das Setzen in den Einstellungen zurueckgibt, zaehlt; nimmt die Einstellung den Wert
+nicht (nicht bereit, entladen) und steht sie nicht schon darauf, ist der Aufruf nicht gerufen, mit Fehler; ein gleicher Wert gilt wie
+in HA am Helfer als gesetzt.
+
 Namen beginnen mit "UL". Aufruf:  /opt/homebrew/bin/python3.14 -I -B tests/test_uebernahme_laden.py
 (UL_SAATEN=<a,b,...> und UL_TAGE=<n> stellen Teil A anders ein.)
 """
@@ -1184,8 +1189,9 @@ check("UL10 3a hoert bei HA auf die Quellen ohne die gebundenen (Ladestand bei 1
       hoert == {STATUS, SCHALTER, LEISTUNG, TRANSAKTION, AUTO_ZIEL} and hoert_lm == set() and alte == []
       and not hasattr(LE.EigenesLaden, "_lademodus"), (sorted(hoert), sorted(hoert_lm), alte))
 typen = sorted(a for a, f in st.hass.bus.hoerer if getattr(f, "__self__", None) is e)
-check("UL11 auf dem Bus: Ausloesungen der Automationen, die Knoepfe im Push und das Anhalten von HA (kein call_service: der Vergleich "
-      "ruht); die volle Minute (Sekunde 0) und ein Start", typen == sorted(["automation_triggered", "mobile_app_notification_action", HALT])
+check("UL11 auf dem Bus: die Knoepfe im Push und das Anhalten von HA (kein call_service: der Vergleich ruht; seit 16.12.2026 keine "
+      "Ausloesungen der Automationen mehr, die seit Stufe 5c2b niemand las); die volle Minute (Sekunde 0) und ein Start",
+      typen == sorted(["mobile_app_notification_action", HALT])
       and [s for f, s in A.MINUTEN if getattr(f, "__self__", None) is e] == [0]
       and sum(1 for f in A.STARTS if getattr(f, "__self__", None) is e) == 1, typen)
 check("UL12 die Quellenweiche bindet Ladestand und Punkte je kWh an Baustein 1, den Merkzettel seit der Ladung an 2 (Erzeuger2), seit "
@@ -1373,6 +1379,43 @@ check("UL25b ohne FOXhomes Einstellungen (nicht in der Quellenweiche) setzt 3a d
       [d[:2] for d in st.dienste()] == [HANDY, ("box", "laden")] and e.nicht_gerufen == 1 and e.z.lademodus == "sofort"
       and e.fehler == "ohne Einstellungen des Autos: setzen lademodus" and e.aufrufe["lademodus"] == 0 and e.gebunden == GEBUNDEN
       and st.hass.states.get(LADEMODUS).state == HELFER_GRUND[LADEMODUS], (st.dienste(), e.nicht_gerufen, e.fehler, e.gebunden))
+
+# UL25c (16.12.2026): was das Setzen in den Einstellungen zurueckgibt, zaehlt (bis dahin galt jeder Aufruf als gesetzt; Plan, Stufe 5c1:
+# "prueft e.setzen nicht"). Ein gleicher Wert aendert nichts (setzen gibt False) und gilt wie in HA am Helfer als gesetzt; nimmt die
+# Einstellung den Wert nicht (nicht bereit, entladen), ist der Aufruf nicht gerufen, mit Fehler.
+st = stand(ANGESTECKT)
+st.starten()
+e = st.eigen
+vorher = st.fe.werte["lademodus"]
+anders = "nicht" if vorher != "nicht" else "sofort"
+
+
+def lademodus_setzen(option, t):
+    return L.Aufruf(t, "ladeplan", "setzen", "lademodus", json.dumps({"option": option}))
+
+
+basis = (e.nicht_gerufen, dict(e.aufrufe), e.fehler, st.fe.werte["vk1_an"])
+antworten = [e._an_die_einstellungen(L.Aufruf(T0 + 10, "vorklima", "aus", "vk1_an", "{}")),  # Abfahrt 1 ist schon aus (EINST_GRUND)
+             e._an_die_einstellungen(lademodus_setzen(vorher, T0 + 11))]  # derselbe Lademodus
+gleich = (e.nicht_gerufen, dict(e.aufrufe), e.fehler, [x["ergebnis"] for x in e.letzte[-2:]], st.fe.werte["vk1_an"])
+st.fe.bereit = False  # die Einstellungen sind (noch) nicht bereit
+antworten.append(e._an_die_einstellungen(lademodus_setzen(anders, T0 + 12)))
+nicht_bereit = (e.nicht_gerufen, dict(e.aufrufe), e.fehler, dict(e.letzte[-1], zeit=None), st.fe.werte["lademodus"])
+st.fe.bereit, st.fe._entladen = True, True  # entladen, der alte Wert steht noch da
+antworten.append(e._an_die_einstellungen(lademodus_setzen(anders, T0 + 13)))
+entladen = (e.nicht_gerufen, dict(e.aufrufe), [x["ergebnis"] for x in e.letzte[-2:]], st.fe.werte["lademodus"])
+st.fe._entladen = False
+check("UL25c das Setzen in den Einstellungen zaehlt, was es zurueckgibt (seit 16.12.2026): ein gleicher Wert (Abfahrt 1 schon aus, "
+      "derselbe Lademodus) gilt als gesetzt; nimmt die Einstellung den Lademodus nicht (nicht bereit, entladen), ist der Aufruf nicht "
+      "gerufen, mit Fehler und in den letzten Aufrufen, der Wert bleibt; der Riegel ist danach offen",
+      antworten == [True] * 4 and basis[3] is False
+      and gleich == (basis[0], {**basis[1], "abfahrt_aus": basis[1]["abfahrt_aus"] + 1, "lademodus": basis[1]["lademodus"] + 1},
+                     basis[2], ["gesetzt", "gesetzt"], False)
+      and nicht_bereit == (basis[0] + 1, gleich[1], "Einstellung des Autos nicht gesetzt: setzen lademodus",
+                           {"zeit": None, "art": "lademodus", "ergebnis": "nicht gesetzt"}, vorher)
+      and entladen == (basis[0] + 2, gleich[1], ["nicht gesetzt", "nicht gesetzt"], vorher)
+      and e._setzt_selbst is False and e.probleme() == basis[0] + 2,
+      (antworten, basis, gleich, nicht_bereit, entladen, e._setzt_selbst))
 
 # UL28: seit Stufe 2d der Gliederung (Schritt 4, 09.12.2026) gehen die Befehle an die Box nur an FOXhomes Box. Gibt es keine (keine
 # Ladestation in HA), ist sie zu (FOXhome entladen; vor dem Anmelden) oder nimmt sie nicht an (ohne Stand), lehnt 3a sichtbar ab; bis
@@ -1566,16 +1609,17 @@ st.hass.states.werte[LADEPLAN_A] = A.Zustand("on", geaendert=T0 + 35)
 st.hass.bus.feuern("automation_triggered", A.Ereignis({"entity_id": LADEPLAN_A, "name": "x"}, T0 + 40, "ha_lauf1"))
 st.setzen(LADEMODUS, "abfahrt", T0 + 40, kontext="ha_lauf1")
 check("UL54 schreibt eine der 3 Automationen HAs alten Helfer des Lademodus, bewirkt das seit Stufe 5c2b nichts (bis dahin folgte der Kern "
-      "ohne Ausloeser, gefolgt): keine Wahl, kein Lauf, kein Aufruf, FOXhomes Einstellung bleibt",
-      e.gefolgt is None and e.z.lademodus == "sofort" and e.gewaehlt["wert"] == "sofort" and st.fe.werte["lademodus"] == "sofort"
-      and len(st.dienste()) == 7, (e.gefolgt, e.z.lademodus, st.dienste()[7:]))
+      "ohne Ausloeser, gefolgt; seit 16.12.2026 hoert 3a nicht mehr auf die Ausloesung): keine Wahl, kein Lauf, kein Aufruf, FOXhomes "
+      "Einstellung bleibt",
+      e.z.lademodus == "sofort" and e.gewaehlt["wert"] == "sofort" and st.fe.werte["lademodus"] == "sofort"
+      and len(st.dienste()) == 7, (e.z.lademodus, st.dienste()[7:]))
 st.hass.bus.feuern("automation_triggered", A.Ereignis({"entity_id": LADEPLAN_A, "name": "x"}, T0 + 50, "ha_lauf2"))
 st.einstellen("lademodus", "nicht", T0 + 50)
 st.hass.states.werte[LADEPLAN_A] = A.Zustand("off", geaendert=T0 + 55)
 check("UL55 waehlt FOXcar den Lademodus, waehrend eine der 3 Automationen laeuft, ist es eine Wahl (seit Stufe 5c2b gibt es kein Folgen "
       "mehr; bis dahin machte nur der Kontext einer anderen Automation keinen Helfer daraus): ohne Mensch pausiert die Box, still",
-      e.gewaehlt["wert"] == "nicht" and e.gewaehlt["von_hand"] is False and e.gefolgt is None and e.z.lademodus == "nicht"
-      and st.dienste()[7:] == [("box", "laden", {"wert": False})], (e.gewaehlt, e.gefolgt, st.dienste()[7:]))
+      e.gewaehlt["wert"] == "nicht" and e.gewaehlt["von_hand"] is False and e.z.lademodus == "nicht"
+      and st.dienste()[7:] == [("box", "laden", {"wert": False})], (e.gewaehlt, st.dienste()[7:]))
 st.aktion("ANDERE_AKTION", T0 + 60)
 st.aktion(AKTION + "WEISS_NICHT", T0 + 61)
 st.nur_attribute(STATUS, T0 + 62)
@@ -1764,7 +1808,8 @@ check("UL86 V13: 3a ruft nichts mehr ueber Zeilen in ERLAUBT: Lademodus und Abfa
       and LE.EINSTELLUNG_BEFEHLE == EINST_BEFEHL and LE.MERKER_FELDER == MERKER_FELDER and LE.MERKER_VORGABE == MERKER_VORGABE
       and LE.BOX_BEFEHLE == (("ein", "schalter"), ("aus", "schalter"), ("setzen", "leistung"))
       and not [z for z in U.ERLAUBT if z[2] in (STELLT_NICHT, SCHALTER, LEISTUNG) + HELFER_ALT]
-      and set(LE.AUTOMATIONEN) == set(DREI) and LE.HA_HAELT_AN == HALT,
+      # seit 16.12.2026 ohne den Hoerer auf die Ausloesungen: die Namen der 3 nur noch in schatten_laden (fuer die Gegenproben hier)
+      and set(LE.SL.AUTOMATIONEN) == set(DREI) and not hasattr(LE, "AUTOMATIONEN") and LE.HA_HAELT_AN == HALT,
       (sorted(z for z in U.ERLAUBT if z[2] in HELFER_ALT), LE.EINSTELLUNG_BEFEHLE, LE.MERKER_VORGABE))
 
 # UL90-UL99 die Huelle Erzeuger2 und 3a als Erzeuger

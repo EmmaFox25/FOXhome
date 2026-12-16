@@ -78,21 +78,23 @@
           "data_description": {
             "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
             "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
-            "dose": "Der Schalter der Steckdose. Er lässt sich später nicht ändern: Eine andere Steckdose ist ein neues Gerät.",
+            "dose": "Der Schalter der Steckdose. Zieht das Gerät später um, lässt sie sich unter „Gerät ändern“ ändern.",
             "leistung": "Die Leistung an der Steckdose, in W oder kW."
           }
         },
         "reconfigure": {
           "title": "Gerät ändern",
-          "description": "Steckdose: {dose}. Sie bleibt, weil FOXdev nach ihr lernt. Für eine andere Steckdose das Gerät entfernen und neu hinzufügen.",
+          "description": "Was FOXdev über das Gerät gelernt hat (Programme, Zyklusdauer, Verlauf), bleibt beim Gerät, auch an einer anderen Steckdose.",
           "data": {
             "name": "Name",
             "klasse": "Klasse",
+            "dose": "Steckdose",
             "leistung": "Leistungsmesser"
           },
           "data_description": {
             "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
             "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
+            "dose": "Der Schalter der Steckdose, an der das Gerät jetzt hängt.",
             "leistung": "Die Leistung an der Steckdose, in W oder kW."
           }
         }

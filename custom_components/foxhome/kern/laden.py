@@ -21,9 +21,10 @@ die Ladestand-Schaetzung selbst (kern/ladestand.py).
 
 Ereignisse: der Wechsel einer Quelle ("wechsel", mit `hand`, wenn ein Mensch ihn ausgeloest hat: context.user_id), eine neue Wahl des
 Lademodus von aussen ("wahl": FOXcar am Handy oder an der Wand), ein Knopf im Push ("aktion"), die volle Minute ("minute": Vorlagen mit
-now() und der Takt), eine faellige Zeit ("zeit"), Start und Stopp von HA, ein Helfer, den HA geschrieben hat ("helfer": im Schatten
-schreibt HA, der Kern folgt ohne Ausloeser). Heraus kommen die Dienstaufrufe, die HA heute macht, als Daten (`Aufruf`). Die Box selbst
-(Schalter, Sollwert) gehoert FOXwallbox: ihre Wechsel kommen als Ereignisse zurueck, wie in HA.
+now() und der Takt), eine faellige Zeit ("zeit"), Start und Stopp von HA. Bis 16.12.2026 auch ein Helfer, den HA geschrieben hatte
+("helfer": im Schatten schrieb HA, der Kern folgte ohne Ausloeser); seit Stufe 5c2b schickte es niemand mehr. Heraus kommen die
+Dienstaufrufe, die HA heute macht, als Daten (`Aufruf`). Die Box selbst (Schalter, Sollwert) gehoert FOXwallbox: ihre Wechsel kommen als
+Ereignisse zurueck, wie in HA.
 
 Reihenfolge wie in HA: erst die Vorlagen, dann die Automationen in ihrer Reihenfolge in automations.yaml (Nachladen, Vorklimatisierung,
 Ladeplan); was ein Lauf an einem Helfer aendert, loest danach aus (queued).
@@ -238,13 +239,13 @@ class Zustand:
 
 @dataclass(frozen=True)
 class Ereignis:
-    art: str  # wechsel, wahl, aktion, minute, zeit, start, stopp, helfer
-    quelle: str = ""  # bei "wechsel": das Feld in Quellen; bei "helfer": der Helfer im Zustand
+    art: str  # wechsel, wahl, aktion, minute, zeit, start, stopp (bis 16.12.2026 auch helfer)
+    quelle: str = ""  # bei "wechsel": das Feld in Quellen
     alt: Optional[Wert] = None  # trigger.from_state
     neu: Optional[Wert] = None  # trigger.to_state
     hand: bool = False  # ein Mensch hat es ausgeloest (context.user_id)
     still: bool = False  # Wechsel waehrend des Starts: nur die Vorlagen rechnen (Automationen hoeren noch nicht)
-    wert: str = ""  # bei "wahl" und "helfer": der neue Wert; bei "aktion": SOFORT, ABFAHRT oder NICHT
+    wert: str = ""  # bei "wahl": der neue Wert; bei "aktion": SOFORT, ABFAHRT oder NICHT
 
 
 @dataclass(frozen=True)
@@ -818,16 +819,9 @@ def _aktion(w: _Arbeit, e: Ereignis) -> None:
         _lp_ausloesen(w, Ausloeser(f"knopf_{e.wert.lower()}", w.q.jetzt))
 
 
-def _helfer(w: _Arbeit, name: str, wert: str) -> None:
-    """Ein Helfer, den HA geschrieben hat (im Schatten): der Kern rechnet damit weiter, ohne Ausloeser."""
-    if name == "lademodus":
-        if wert != w.z.lademodus:
-            w.z = replace(w.z, lademodus=wert, lademodus_seit=w.q.jetzt, lademodus_hand=False)
-    elif name in ("ladefrage", "vk_merker"):
-        w.z = replace(w.z, **{name: wert})
-        _status_wort(w)
-    elif name == "leistung_vorher":
-        w.z = replace(w.z, leistung_vorher=zahl(wert))
+# Bis 16.12.2026 stand hier _helfer, das Ereignis "helfer": ein Helfer, den HA im Schatten geschrieben hatte (Lademodus, Frage, Merker
+# der Vorklimatisierung, Leistung vorher), der Kern folgte ohne Ausloeser. Seit Stufe 5c2b schrieb kein Schatten mehr und schickte es
+# niemand; nur die Gegenprobe stellte damit noch Vorgeschichten (tests/test_laden.py, seitdem mit Sim.stelle).
 
 
 def _termin(w: _Arbeit, t: Termin) -> None:
@@ -899,8 +893,6 @@ def schritt(z: Zustand, q: Quellen, e: Ereignis) -> Ergebnis:
         _aktion(w, e)
     elif e.art == "minute":
         _minute(w)
-    elif e.art == "helfer":
-        _helfer(w, e.quelle, e.wert)
     _lp_abarbeiten(w)
     _termine_abarbeiten(w)
     return Ergebnis(w.z, tuple(w.aufrufe), tuple(w.spur))

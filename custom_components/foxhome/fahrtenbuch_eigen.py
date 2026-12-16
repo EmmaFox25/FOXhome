@@ -303,6 +303,8 @@ class EigenesFahrtenbuch:
         self.fehler: Optional[str] = None
         self.km_abgleich_an = True  # seit 11.12.2026; der Pruefstand der Gegenprobe schaltet ab (Referenz: die 6 Automationen)
         self.abgleich: Dict[str, Any] = {"nachgestellt": 0, "nicht_gerufen": 0, "ausnahmen": 0, "letzter": None}
+        # seit 16.12.2026: die Punkte (Zeit, EU-km, Tracker-km) der EU-Werte im Stand, aus ihnen der Faktor der Strecke (F.km_faktor)
+        self.km_punkte: List[List[float]] = []
         self.letzte: List[dict] = []
         self.werte_zuhoerer: List[Callable[[], None]] = []  # sensor.foxcar_fahrt
         self._abonnenten: List[Callable[[str, Optional[Wert], Wert, float], None]] = []
@@ -336,6 +338,7 @@ class EigenesFahrtenbuch:
                 # Stufe 5c2a: Parkplatz und Versatz (bis dahin in HAs Helfern)
                 "zahlen": {F.BREITE: self.z.breite, F.LAENGE: self.z.laenge} if self.z is not None else {},
                 "km_versatz": {"wert": self.versatz, "geaendert": self.versatz_ts},
+                "km_punkte": [list(p) for p in self.km_punkte],  # seit 16.12.2026 (Faktor der Strecke)
                 "gespeichert": iso(self.uhr())}
 
     def _speichern(self) -> None:
@@ -427,6 +430,8 @@ class EigenesFahrtenbuch:
         vorher einmal aus HAs Helfern, der letzte Wechsel des Versatzes war dann der des Helfers)."""
         gesp = g.get("zahlen") if isinstance(g, dict) else None
         kv = g.get("km_versatz") if isinstance(g, dict) else None
+        # seit 16.12.2026 die Punkte des Faktors; ein Speicher von davor kennt sie nicht, dann lernt FOXhome sie neu
+        self.km_punkte = F.km_punkte_lesen(g.get("km_punkte") if isinstance(g, dict) else None)
         if isinstance(gesp, dict) and isinstance(kv, dict):
             zahlen = {r: zahl_text(gesp.get(r), F.ZAHL_GRENZEN[r]) for r in (F.BREITE, F.LAENGE)}
             versatz = zahl_text(kv.get("wert"), F.VERSATZ_GRENZEN)
@@ -513,7 +518,9 @@ class EigenesFahrtenbuch:
                 werte[rolle] = self._versatz_stand()
             else:
                 werte[rolle] = stand_aus(self.hass.states.get(eid)) if eid else None  # ohne Entitaet (nur im Prozess, kein Erzeuger)
-        return F.Quellen(jetzt=jetzt, namen=self.stellen.namen, **werte)
+        # seit 16.12.2026 der Faktor der Strecke; aus mit dem km-Abgleich (der Pruefstand der Gegenprobe rechnet wie HAs Automationen)
+        faktor = F.km_faktor(self.km_punkte) if self.km_abgleich_an else None
+        return F.Quellen(jetzt=jetzt, namen=self.stellen.namen, km_faktor=faktor, **werte)
 
     def _versatz_stand(self) -> Optional[F.Stand]:
         """Stufe 5c2a: der eigene Versatz als Stand wie bis dahin der Helfer (Text, letzter Wechsel); None vor dem Start."""
@@ -678,13 +685,19 @@ class EigenesFahrtenbuch:
         if not self.km_abgleich_an:
             return
         try:
-            versatz, grund = F.km_abgleich(self.z, self.quellen(jetzt), e.alt, e.neu)
+            q = self.quellen(jetzt)
+            punkt, _ = F.km_eu_punkt(self.z, q, e.alt, e.neu)
+            versatz, grund = F.km_abgleich(self.z, q, e.alt, e.neu)
+            if punkt is not None:  # seit 16.12.2026: jeder EU-Wert im Stand ist ein Punkt des Faktors der Strecke
+                self.km_punkte = F.km_punkte_merken(self.km_punkte, jetzt, *punkt)
         except Exception as err:  # noqa: BLE001 - ein Rechenfehler darf Home Assistant nicht stoeren
             self.abgleich["ausnahmen"] += 1
             _LOGGER.warning("FOXhome Fahrtenbuch: km-Abgleich: %s", type(err).__name__)
             return
         self.abgleich["letzter"] = {"zeit": iso(jetzt), "grund": grund}
         if versatz is None:
+            if punkt is not None:
+                self._speichern()
             return
         self.abgleich["nachgestellt"] += 1
         _LOGGER.info("FOXhome Fahrtenbuch: km-Stand am EU-Wert ausgerichtet, Versatz %s -> %.3f km", self.versatz, versatz)
@@ -787,6 +800,11 @@ class EigenesFahrtenbuch:
             return "unavailable"
         return F.vorlage_km_stand(stand_aus(self.hass.states.get(eid)), self._versatz_stand())
 
+    def km_faktor(self) -> Optional[float]:
+        """Seit 16.12.2026: der Faktor der Strecke (EU-km je km des Trackers) aus den Punkten, None ohne (F.km_faktor); fuer die Anzeige
+        und als Attribut von sensor.foxcar_fahrt (die Karte rechnet damit die Strecke einer wartenden Fahrt)."""
+        return F.km_faktor(self.km_punkte)
+
     def km_stand(self) -> Optional[float]:
         """Fuer sensor.foxcar_km_stand: die Zahl, sonst None (vor dem Start, Tracker ohne Zaehler)."""
         return _zahl(self.km_stand_text()) if self.z is not None and self.bereit else None
@@ -798,7 +816,7 @@ class EigenesFahrtenbuch:
 
     def _werte_melden(self) -> None:
         jetzt = (self.bereit,) + ((*(getattr(self.z, r) for r in MERKZETTEL_ROLLEN), self.z.breite, self.z.laenge,
-                                   self.km_stand_text()) if self.z is not None else ())
+                                   self.km_stand_text(), self.km_faktor()) if self.z is not None else ())
         if jetzt == self._werte:
             return
         self._werte = jetzt
@@ -825,5 +843,7 @@ class EigenesFahrtenbuch:
                 "speicher_fehler": self.speicher_fehler, "fehler": self.fehler,
                 "laeufe": None if self.z is None else sorted(f"{x.aut}:{x.stelle}" for x in self.z.laeufe),
                 "letzte": list(self.letzte), "km_abgleich": dict(self.abgleich),
+                # seit 16.12.2026: der Faktor der Strecke (None: die Strecke bleibt beim Tracker) und wie viele Punkte ihn tragen
+                "km_faktor": self.km_faktor(), "km_punkte": len(self.km_punkte),
                 # seit Stufe 5c2a: woher Parkplatz und Versatz beim Start kamen ("speicher" oder "vorgabe"; ohne Werte, keine Lage)
                 "zahlen_von": dict(self.zahlen_von)}

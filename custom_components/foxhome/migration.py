@@ -12,7 +12,9 @@ Die Geraete (`geraete_abgleichen`, bei jeder Einrichtung ab 1.2, vor den Plattfo
 das es schon gibt, samt Entitaeten, und dessen Kennung ohne die Dose (teile.haushaltsgeraet_teil). Einen, den die Liste nicht mehr nennt,
 loescht FOXhome nicht: er bleibt mit Geraet und Entitaeten, wie bisher die Eintraege eines entfernten Geraets in der Registry, und kommt
 das Geraet wieder, nimmt es ihn wieder. So loescht auch eine leere oder unlesbare Liste nichts; entfernen kann ihn der Betreiber (mit 4d
-ueber den Dialog). Nur mit geladener Liste (FOXdev bereit): sonst bleibt alles, wie es ist. Die unique_id der Zyklusdauer behaelt die Dose, solange FOXdevs Ablage nach ihr geht (bis 4e).
+ueber den Dialog). Nur mit geladener Liste (FOXdev bereit): sonst bleibt alles, wie es ist. Die unique_id der Zyklusdauer behaelt die
+Dose, an der das Geraet angelegt wurde: seit Stufe 4e, drittem Teil (16.12.2026, Ablage je Geraet), ist sie sein fester Schluessel
+(kern/einrichtung.geraet_schluessel, in der Kennung des Untereintrags), auch wenn es im Dialog auf eine andere Dose umzieht.
 
 Die Plattformen legen jede Entitaet im Untereintrag ihres Teils an (teile.hinzufuegen), sonst haengte HA sie bei jedem Start zurueck. Der
 Rueckweg mit der alten Fassung laedt (eine hoehere Nebenversion haelt sie nicht auf): Sie legt ihre Entitaeten ohne Untereintrag an, HA
@@ -367,14 +369,16 @@ def geraete_abgleichen(hass: Any, entry: Any, soll: Iterable[E.Teil]) -> Dict[st
 
 def geraete_umhaengen(hass: Any, entry: Any) -> int:
     """Haengt jedes Geraet "FOXdev <Name>" mit der alten Kennung (die Dose darin) samt Entitaeten an den Untereintrag seines Geraets und
-    gibt ihm die Kennung ohne Dose (teile.haushaltsgeraet_teil); ein Geraet, das die neue Kennung schon hat, bleibt. Gibt zurueck, wie
-    viele umgehaengt wurden."""
+    gibt ihm die Kennung ohne Dose (teile.haushaltsgeraet_teil); ein Geraet, das die neue Kennung schon hat, bleibt. Die alte Kennung
+    nennt den Schluessel des Geraets (seit Stufe 4e aus der Kennung des Untereintrags; bei jedem bisherigen Geraet die Dose, an der es
+    angelegt wurde), nicht die Dose von heute. Gibt zurueck, wie viele umgehaengt wurden."""
     umgehaengt = 0
     for sid, u in entry.subentries.items():
-        if u.subentry_type != E.GERAET or not u.data.get(E.GERAET_DOSE):
+        schluessel = E.geraet_schluessel(u.unique_id, u.data) if u.subentry_type == E.GERAET else None
+        if not schluessel:
             continue
         neu = teile.kennung(entry.entry_id, teile.HAUSHALTSGERAET + sid)
-        alt = _geraet(hass, entry, teile.kennung(entry.entry_id, teile.haushaltsgeraet(u.data[E.GERAET_DOSE])))
+        alt = _geraet(hass, entry, teile.kennung(entry.entry_id, teile.haushaltsgeraet(schluessel)))
         if alt is not None and _geraet(hass, entry, neu) is None:
             umhaengen(hass, entry, alt.id, sid, kennungen={neu})
             umgehaengt += 1

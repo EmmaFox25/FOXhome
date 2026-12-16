@@ -286,8 +286,8 @@ class Ausfuehrer:
             if not isinstance(ziel, str) or not ziel:
                 return self._verweigern(f"ohne Ziel: {domain}.{dienst}", teil)
         elif domain == "foxhome":
-            # Baustein 5b: FOXhomes eigener Befehlsdienst der Geraete; das Ziel ist das Geraet (device_key, die Dose) wie bei FOXcores
-            # Dienst, eine Entitaet waehlt hier nichts
+            # Baustein 5b: FOXhomes eigener Befehlsdienst der Geraete; das Ziel ist das Geraet (device_key: sein Schluessel, bis Stufe 4e,
+            # drittem Teil, die Dose) wie bei FOXcores Dienst, eine Entitaet waehlt hier nichts
             if "entity_id" in daten:
                 return self._verweigern(f"nicht erlaubt: {domain}.{dienst} mit entity_id", teil)
             ziel = daten.get("device_key")

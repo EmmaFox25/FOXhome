@@ -419,6 +419,7 @@ class GeraeteMeldungenSchatten:
         self._automationen: Dict[str, str] = {}  # entity_id -> fertig / sperr / anbieten / knopf
         self._merker: Dict[str, str] = {}  # Merker -> Automation
         self._dosen: Tuple[str, ...] = ()
+        self._dose_von: Dict[str, str] = {}  # Stufe 4e: Schluessel eines Geraets der Einrichtung -> die Dose, die gelesen wird (_dose_zu)
         self._handy_nr: Dict[str, int] = {}
         self._spiegel: Dict[str, Any] = {}
         self._liest = False
@@ -545,10 +546,13 @@ class GeraeteMeldungenSchatten:
             aut[konfig.sonne.knopf] = "knopf"
         self._automationen = aut
         self._merker = {s.merker: s.automation for s in konfig.sperr}
-        dosen = [f.geraet for f in konfig.fertig] + [s.geraet for s in konfig.sperr]
+        schluessel = [f.geraet for f in konfig.fertig] + [s.geraet for s in konfig.sperr]
         if konfig.sonne is not None:
-            dosen += [m.schluessel for m in konfig.sonne.maschinen]
-        self._dosen = tuple(dict.fromkeys(d for d in dosen if d))
+            schluessel += [m.schluessel for m in konfig.sonne.maschinen]
+        # Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): die Einrichtung nennt jedes Geraet mit seinem Schluessel (bisher die
+        # Dose, wie in HAs Automationen); beobachtet und gelesen wird die Dose, an der es heute haengt
+        self._dose_von = {k: self._dose_zu(k) for k in dict.fromkeys(k for k in schluessel if k)}
+        self._dosen = tuple(dict.fromkeys(self._dose_von.values()))
         handys = [h for f in konfig.fertig for h in f.handys] + [h for s in konfig.sperr for h in s.handys]
         if konfig.sonne is not None:
             handys += list(konfig.sonne.handys) + [p.handy for p in konfig.sonne.personen]
@@ -560,6 +564,11 @@ class GeraeteMeldungenSchatten:
         self._ab_dyn = async_track_state_change_event(self.hass, sorted(beobachtet), self._zustand_dyn)
         for eid in self._dosen:
             self._spiegel[eid] = self.hass.states.get(eid)
+
+    def _dose_zu(self, schluessel: str) -> str:
+        """Stufe 4e: die Dose zum Schluessel eines Geraets; hier der Schluessel selbst (in HAs Automationen ist er die Dose), uebernommen
+        aus FOXdevs Liste (geraete_eigen.EigeneMeldungen)."""
+        return schluessel
 
     def _zustand_lesen(self, eid: str) -> Any:
         """Ein Zustand aus HA (uebernommen liest geraete_eigen den eigenen Status im Prozess)."""
@@ -676,7 +685,7 @@ class GeraeteMeldungenSchatten:
     def quellen(self, t: float) -> M.Quellen:
         st = self._spiegel.get(self.status)
         geraete = None if st is None else st.attributes.get("devices")
-        dosen = {eid: s.state for eid in self._dosen if (s := self._spiegel.get(eid)) is not None}
+        dosen = {k: s.state for k, eid in self._dose_von.items() if (s := self._spiegel.get(eid)) is not None}
         sp = self._spiegel.get(self.speicherladen)
         return M.Quellen(jetzt=t, konfig=self.konfig, geraete=geraete, dosen=dosen,
                          speicherladen=None if sp is None else dict(sp.attributes), sonnenuntergaenge=self._sonne(t))

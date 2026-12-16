@@ -17,8 +17,11 @@ Die Antwort nennt:
                   mehr aus festen Kennungen in der Karte;
   seit            seit Stufe 5e, wann der Eintrag angelegt wurde (ISO, sonst null): der Anfang der Verlaeufe, wenn das Dashboard
                   keinen nennt;
-  format          die Fassung der Antwort (1; teile, auto und seit kamen ohne neue Fassung dazu, eine Karte ohne sie zeigt alle
-                  Seiten und nimmt Name, Modell und Quellen aus ihrer Konfiguration).
+  geraete         seit Stufe 4e, drittem Teil (16.12.2026), je Geraet sein Schluessel (FOXdevs device_key, aus der Kennung des Teils)
+                  und die Dose, die FOXdev heute schaltet; die Karte findet daran den Zaehler der Dose (Verbrauch heute), auch wenn das
+                  Geraet im Dialog auf eine andere Dose umgezogen ist (sein Schluessel bleibt);
+  format          die Fassung der Antwort (1; teile, auto, seit und geraete kamen ohne neue Fassung dazu, eine Karte ohne sie zeigt alle
+                  Seiten, nimmt Name, Modell und Quellen aus ihrer Konfiguration und den Zaehler der Dose aus dem Schluessel).
 Die Karte fragt einmal je Seite. Bis die Antwort da ist oder wenn die Frage scheitert, liest sie wie bisher das Attribut.
 Ohne geladenen Eintrag antwortet FOXhome mit dem Fehler not_loaded. Die Frage braucht eine angemeldete Verbindung (HAs Vorgabe), wie
 jede andere der Karte. Angemeldet wird sie einmal je Lauf von HA (karte.anmelden).
@@ -74,6 +77,20 @@ def auto_angaben(entry: Any) -> Dict[str, Any]:
     return {"name": text(E.AUTO_NAME), "modell": text(E.AUTO_MODELL), "quellen": quellen}
 
 
+def geraete_dosen(entry: Any) -> Dict[str, str]:
+    """Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): je Geraet im Haushalt, mit dem FOXhome arbeitet (wie teile_zahlen), sein
+    Schluessel (FOXdevs device_key, aus der Kennung des Teils; bei bisherigen Geraeten die Dose von damals) und die Dose von heute, ohne
+    Rand. Ein Geraet ohne Dose oder ohne Schluessel fehlt."""
+    h = bestand.von(getattr(getattr(entry, "runtime_data", None), "ausfuehrer", None))
+    aus: Dict[str, str] = {}
+    for t in h.von(E.GERAET):
+        dose = t.daten.get(E.GERAET_DOSE)
+        schluessel = E.geraet_schluessel(t.kennung, t.daten)
+        if isinstance(dose, str) and dose.strip() and schluessel:
+            aus[schluessel] = dose.strip()
+    return aus
+
+
 def seit(entry: Any) -> Optional[str]:
     """Stufe 5e: wann der Eintrag angelegt wurde (HAs created_at, ISO), ohne Angabe None."""
     wann = getattr(entry, "created_at", None)
@@ -97,6 +114,7 @@ def antwort(hass: Any, entry: Any) -> Dict[str, Any]:
         "teile": teile_zahlen(entry),
         "auto": auto_angaben(entry),
         "seit": seit(entry),
+        "geraete": geraete_dosen(entry),
     }
 
 

@@ -25,10 +25,11 @@ Vorklimatisierung mit Hausstrom, Nachladen auf den Stand nach der letzten Ladung
 
 Ereignisse (wie bis Stufe 2d, Schritt 8 im Schatten): Wechsel der Quellen (mit "von Hand": context.user_id), die Knoepfe im Push,
 eine Wahl des Lademodus von aussen (FOXcar), die volle Minute (mit der echten Zeit, wie HA die Vorlagen mit now() rechnet), faellige
-Zeiten (die geplante Zeit, wie HAs Zeit- und for-Ausloeser). Jeder eigene Aufruf traegt einen eigenen Kontext: Der Lademodus, den
-FOXhome selbst setzt, ist keine Wahl (der Kern hat den Ladeplan dafuer schon ausgeloest, wie in HA die Automation sich selbst), und kein
-eigener Wechsel ist "von Hand" (ein eigener Kontext hat keine user_id). Die Box folgt einem Befehl nach 0,2 bis 0,3 s; das rechnet der
-Kern schon (Aufruf.ruf).
+Zeiten (die geplante Zeit, wie HAs Zeit- und for-Ausloeser). Der Lademodus, den FOXhome selbst setzt, ist keine Wahl (der Kern hat den
+Ladeplan dafuer schon ausgeloest, wie in HA die Automation sich selbst); seit Stufe 5c1 erkennt 3a das am Riegel _setzt_selbst, bis dahin
+am eigenen Kontext. Jeder Dienstaufruf ueber den Ausfuehrer traegt weiter einen eigenen Kontext, ohne user_id, also nie "von Hand". Bis
+16.12.2026 merkte sich 3a diese Kontexte und die der Ausloesungen der 3 Automationen (ein Hoerer auf automation_triggered); seit 5c2b las
+sie niemand mehr, sie sind weg. Die Box folgt einem Befehl nach 0,2 bis 0,3 s; das rechnet der Kern schon (Aufruf.ruf).
 
 Ein Teil (Ladeplan, Vorklimatisierung, Nachladen) ruft wie seine Automation einen Dienst nach dem anderen und wartet je auf HA
 (Ausfuehrer.rufen_warten); was ein spaeterer Schritt fuer denselben Teil ruft, wartet dahinter (wie queued). Die drei Teile laufen
@@ -86,7 +87,8 @@ from .quellenweiche import ha_text
 from .schatten import iso, wert_aus
 from . import bestand
 from . import schatten_laden as SL
-from .schatten_laden import AKTION, AUTOMATIONEN, NICHT_DA, TEILE, _mensch, _ts
+from .foxcar_einstellungen import als_text as einstellung_text, pruefen as einstellung_pruefen
+from .schatten_laden import AKTION, NICHT_DA, TEILE, _mensch, _ts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,8 +117,6 @@ EINSTELLUNG_BEFEHLE: Dict[Tuple[str, str], Tuple[str, Any]] = {
     ("aus", "vk2_an"): ("vk2_an", False),
 }
 AUFRUF_ARTEN = ("melden", "lademodus", "box", "abfahrt_aus")  # Zaehler der gerufenen Dienste je Art (anzeige)
-KONTEXTE_MAX = 500
-KONTEXT_DAUER_S = 7200.0
 ABGELEHNT_MELDEN_S = 3600.0  # seit Stufe 2d, Schritt 4: ein abgelehnter Befehl an die Box geht ans Handy, dann hoechstens einmal je Stunde
 LETZTE_MAX = 10
 HA_HAELT_AN = "homeassistant_stop"  # homeassistant.const.EVENT_HOMEASSISTANT_STOP (die HA-Probe prueft den Namen gegen HA)
@@ -137,6 +137,17 @@ def _art(a: L.Aufruf) -> str:
     if a.ziel in ("vk1_an", "vk2_an"):
         return "abfahrt_aus"
     return "box"
+
+
+def _steht_schon(e: Any, schluessel: str, wert: Any) -> bool:
+    """16.12.2026: Steht die Einstellung des Autos schon auf diesem Wert? Dann gibt setzen False (es aendert sich nichts), und der
+    Aufruf gilt wie in HA ein gleicher Wert am Helfer als gesetzt. Ohne geladene Einstellungen (nichts geliefert) oder mit einem
+    ungueltigen Wert nie."""
+    jetzt = e.geliefert(schluessel)
+    if jetzt is None:
+        return False
+    gueltig, soll = einstellung_pruefen(schluessel, wert)
+    return gueltig and jetzt.zustand == einstellung_text(schluessel, soll)
 
 
 def _auto_ziel(q: L.Quellen) -> Optional[float]:
@@ -181,7 +192,6 @@ class EigenesLaden:
         self.ausnahmen = 0
         self.fehler: Optional[str] = None
         self.gewaehlt: Optional[dict] = None
-        self.gefolgt: Optional[dict] = None
         self.letzte: List[dict] = []
         self.werte_zuhoerer: List[Callable[[], None]] = []  # die vier FOXcar-Entitaeten von 3a
         self._abonnenten: List[Callable[[str, Optional[Wert], Wert, float], None]] = []
@@ -189,8 +199,6 @@ class EigenesLaden:
         self._geliefert: Dict[str, Wert] = {}
         self._rolle = {eid: rolle for rolle, eid in self.stellen.quellen.items()}
         self._rueckfall = Wert(str(rueckfall_ziel), 0.0, 0.0)
-        self._eigene: Dict[str, float] = {}  # Kontexte der eigenen Aufrufe -> Zeit
-        self._kontexte_ha: Dict[str, float] = {}  # Kontexte der 3 Automationen (nur, wenn eine an ist)
         self._schlangen: Dict[str, List[L.Aufruf]] = {teil: [] for teil in TEILE}
         self._laeuft: Dict[str, bool] = {teil: False for teil in TEILE}
         self._mitten = False
@@ -243,16 +251,16 @@ class EigenesLaden:
         self._schlangen = {teil: [] for teil in TEILE}
 
     def anmelden(self) -> List[Callable[[], None]]:
-        """Hoert auf die Quellen bei HA (ohne die gebundenen und ohne das Rueckfall-Ziel), die Ausloesungen der 3 Automationen, die
-        Knoepfe im Push, die volle Minute, die gebundenen Rollen bei 1, 2 und 5c (darunter seit Stufe 5c1 der Lademodus), das Anhalten
-        und den Start von HA. Bis Stufe 5c2b hoerte er ohne die Einstellungen auf HAs Helfer des Lademodus."""
+        """Hoert auf die Quellen bei HA (ohne die gebundenen und ohne das Rueckfall-Ziel), die Knoepfe im Push, die volle Minute, die
+        gebundenen Rollen bei 1, 2 und 5c (darunter seit Stufe 5c1 der Lademodus), das Anhalten und den Start von HA. Bis Stufe 5c2b
+        hoerte er ohne die Einstellungen auf HAs Helfer des Lademodus, bis 16.12.2026 auf die Ausloesungen der 3 Automationen (seit 5c2b
+        ohne Wirkung)."""
         zustand = getattr(self.hass, "state", None)
         self._mitten = str(getattr(zustand, "value", zustand) or "").lower() == "running"
         self.gebunden = self.weiche.gebunden(LESER) if self.weiche is not None else {}
         ids = [eid for rolle, eid in self.stellen.quellen.items() if rolle not in self.gebunden and rolle != "rueckfall_ziel" and eid]
         ab = [async_track_state_change_event(self.hass, ids, self._quelle)]
         ab += [
-            self.hass.bus.async_listen("automation_triggered", self._ausloesung),
             self.hass.bus.async_listen("mobile_app_notification_action", self._aktion),
             async_track_utc_time_change(self.hass, self._minute, second=0),
         ]
@@ -401,15 +409,8 @@ class EigenesLaden:
         self.gewaehlt = {"zeit": iso(jetzt), "wert": wert, "von_hand": hand}
         self._schritt(L.Ereignis("wahl", wert=wert, hand=hand), jetzt)
 
-    @callback
-    def _ausloesung(self, event) -> None:
-        """Eine der 3 Automationen lief (nur moeglich, wenn sie an ist): ihre Schreibzugriffe auf den Lademodus erkennt FOXhome daran."""
-        if (event.data or {}).get("entity_id") not in AUTOMATIONEN or event.context is None:
-            return
-        jetzt = self._zeit(event)
-        self._kontexte_ha[event.context.id] = jetzt
-        if len(self._kontexte_ha) > KONTEXTE_MAX:
-            self._kontexte_ha = {k: t for k, t in self._kontexte_ha.items() if jetzt - t < KONTEXT_DAUER_S}
+    # Bis 16.12.2026 stand hier _ausloesung: die Kontexte der Ausloesungen der 3 Automationen (automation_triggered), mit denen _lademodus
+    # bis Stufe 5c2b das Folgen erkannte; seitdem las sie niemand mehr.
 
     @callback
     def _aktion(self, event) -> None:
@@ -566,11 +567,7 @@ class EigenesLaden:
             self.fehler = f"unbekannter Aufruf: {a.art} {a.ziel}"
             self._eintragen(a.art, "unbekannt")
             return
-        kontext = Context()
-        jetzt = self.uhr()
-        self._eigene[kontext.id] = jetzt
-        if len(self._eigene) > KONTEXTE_MAX:
-            self._eigene = {k: t for k, t in self._eigene.items() if jetzt - t < KONTEXT_DAUER_S}
+        kontext = Context()  # ein eigener Kontext ohne user_id (bis 16.12.2026 auch gemerkt, seit Stufe 5c2b las ihn niemand mehr)
         gerufen = await self.ausfuehrer.rufen_warten(domain, dienst, daten, kontext) if self.ausfuehrer is not None else False
         if gerufen:
             self.aufrufe[_art(a)] += 1
@@ -581,8 +578,10 @@ class EigenesLaden:
     def _an_die_einstellungen(self, a: L.Aufruf) -> bool:
         """Stufe 5c1: Lademodus und einmalige Abfahrten (EINSTELLUNG_BEFEHLE) setzt der Aufruf im Prozess in FOXhomes Einstellungen des
         Autos, als eigenen Schritt (kein Mensch), gezaehlt wie vorher der Dienst. Ohne die Einstellung in der Quellenweiche bleibt er seit
-        Stufe 5c2b aus, gezaehlt als nicht gerufen (bis dahin ging er dann ueber den Ausfuehrer an HAs Helfer). False nur fuer einen
-        anderen Aufruf."""
+        Stufe 5c2b aus, gezaehlt als nicht gerufen (bis dahin ging er dann ueber den Ausfuehrer an HAs Helfer). Seit 16.12.2026 zaehlt,
+        was setzen zurueckgibt: Nimmt die Einstellung den Wert nicht (nicht bereit, entladen, ungueltig) und steht sie auch nicht schon
+        darauf, ist der Aufruf nicht gerufen, mit Fehler (bis dahin galt jeder als gesetzt); ein gleicher Wert gilt wie in HA am Helfer
+        als gesetzt (setzen gibt dann False, es aendert sich nichts). False nur fuer einen anderen Aufruf."""
         befehl = EINSTELLUNG_BEFEHLE.get((a.art, a.ziel))
         if befehl is None:
             return False
@@ -594,11 +593,17 @@ class EigenesLaden:
             self._eintragen(_art(a), "ohne Einstellungen")
             return True
         schluessel, wert = befehl
+        ziel = a.inhalt.get("option") if wert is None else wert
         self._setzt_selbst = True
         try:
-            e.setzen(schluessel, a.inhalt.get("option") if wert is None else wert, eigen=True)
+            gesetzt = e.setzen(schluessel, ziel, eigen=True)
         finally:
             self._setzt_selbst = False
+        if not gesetzt and not _steht_schon(e, schluessel, ziel):
+            self.nicht_gerufen += 1
+            self.fehler = f"Einstellung des Autos nicht gesetzt: {a.art} {a.ziel}"
+            self._eintragen(_art(a), "nicht gesetzt")
+            return True
         self.aufrufe[_art(a)] += 1
         self._eintragen(_art(a), "gesetzt")
         return True
@@ -713,7 +718,7 @@ class EigenesLaden:
                 "box_abgelehnt": self.box_abgelehnt,
                 "ausnahmen": self.ausnahmen, "gebunden": sorted(self.gebunden), "weiche_fehler": self.weiche_fehler,
                 "speicher_fehler": self.speicher_fehler,
-                "fehler": self.fehler, "gewaehlt": self.gewaehlt, "gefolgt": self.gefolgt, "rueckfall_ziel": self.rueckfall_ziel,
+                "fehler": self.fehler, "gewaehlt": self.gewaehlt, "rueckfall_ziel": self.rueckfall_ziel,
                 "offen": {teil: len(s) for teil, s in self._schlangen.items()},
                 "werte": None if z is None else {
                     "lademodus": z.lademodus, "ladefrage": z.ladefrage, "vk_merker": z.vk_merker, "leistung_vorher": z.leistung_vorher,

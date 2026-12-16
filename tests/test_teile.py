@@ -464,5 +464,108 @@ check("T28 die Zusammenfassung des Eintrags fuers Lesesystem: Version und Untere
 for eid in ("E8", "E10", "E11"):
     teile.zentrale_vergessen(eid)
 
+# ---------------------------------------------------------------------------------------------------------------------- I
+# 16.12.2026: verwaiste Geraete loeschen (teile.loeschbar, async_remove_config_entry_device in __init__.py). HA ruft die Funktion mit dem
+# Eintrag und dem Geraeteeintrag (id, identifiers, config_subentry_id) und lehnt bei False ab (Quelltext 2026.10.4:
+# components/config/device_registry.py, _async_remove_device). Die Entitaeten am Geraet liest FOXhome wie HA mit
+# async_entries_for_device (ohne abgeschaltete); die Attrappe kennt die Funktion nicht, hier nachgebaut aus hass.registry_je_geraet.
+import inspect  # noqa: E402
+
+ER = sys.modules["homeassistant.helpers.entity_registry"]
+ER.async_entries_for_device = lambda register, device_id, include_disabled_entities=False: [
+    x for x in (getattr(register._hass, "registry_je_geraet", None) or {}).get(device_id, ())
+    if include_disabled_entities or x.disabled_by is None]
+GELADEN_ZUSTAND = types.SimpleNamespace(value="loaded")  # wie HAs ConfigEntryState.LOADED
+
+u_a12 = Untereintrag(data={}, subentry_type=E4.AUTO, title="A", unique_id="auto")
+u_g12 = Untereintrag(data={E4.GERAET_DOSE: dose0}, subentry_type=E4.GERAET, title="G0", unique_id="geraet_" + dose0)
+u_s12 = Untereintrag(data={}, subentry_type=E4.SONNE, title="S", unique_id="sonne")  # ein Teil ohne eigenes Geraet
+e12 = A.Eintrag(entry_id="E12")
+e12.state = GELADEN_ZUSTAND
+e12.subentries = {u.subentry_id: u for u in (u_a12, u_g12, u_s12)}
+hass12 = A.Hass(tempfile.mkdtemp(prefix="teile_loeschen_"))
+hass12.registry_je_geraet = {}
+
+
+def geraet12(gid, *kennungen, unter=None):
+    """Ein Geraeteeintrag wie HAs DeviceEntry (seit 2026.10 genau ein Eintrag und hoechstens ein Untereintrag)."""
+    return types.SimpleNamespace(id=gid, config_entry_id="E12", config_subentry_id=unter,
+                                 identifiers={k if isinstance(k, tuple) else teile.kennung("E12", k) for k in kennungen})
+
+
+def entitaet12(gid, entity_id, zustand=None, eintrag="E12", aus=None):
+    """Eine Entitaet am Geraet gid: Eintrag in der Registry, dazu ihr Zustand (None: keiner; restored wie HA fuer einen Eintrag ohne
+    Entitaet)."""
+    hass12.registry_je_geraet.setdefault(gid, []).append(
+        types.SimpleNamespace(entity_id=entity_id, config_entry_id=eintrag, device_id=gid, disabled_by=aus))
+    if zustand is not None:
+        hass12.states.werte[entity_id] = zustand
+
+
+def loeschbar12(g, eintrag=e12):
+    return teile.loeschbar(hass12, eintrag, g)
+
+
+alt_dose0 = teile.haushaltsgeraet(dose0)  # die Kennung mit der Dose (bis 4c; bleibt liegen, wenn das Umhaengen ein neues schon fand)
+lebend12 = {teile.ZENTRALE, teile.FOXSUN, teile.FOXDEV, teile.FOXCAR, teile.HAUSHALTSGERAET + u_g12.subentry_id}
+check("T29 lebende Teile: Zentrale, FOXsun und FOXdev immer, FOXcar mit dem Auto, FOXcar Box nur mit der Wallbox, je Haushaltsgeraet mit "
+      "Untereintrag sein Teil (ohne Untereintraege nur die drei)",
+      teile.lebende_teile(e12) == lebend12 and teile.lebende_teile(A.Eintrag(entry_id="E13")) == {teile.ZENTRALE, teile.FOXSUN, teile.FOXDEV}
+      and teile.lebende_teile(e9) == lebend12 - {teile.HAUSHALTSGERAET + u_g12.subentry_id} | {
+          teile.FOXCAR_BOX, teile.HAUSHALTSGERAET + u_g0.subentry_id, teile.HAUSHALTSGERAET + u_g1.subentry_id},
+      sorted(teile.lebende_teile(e12)))
+nicht12 = {
+    "Zentrale": geraet12("g_zentrale", teile.ZENTRALE),
+    "FOXsun": geraet12("g_foxsun", teile.FOXSUN),
+    "FOXdev": geraet12("g_foxdev", teile.FOXDEV),
+    "FOXcar beim Auto": geraet12("g_foxcar", teile.FOXCAR, unter=u_a12.subentry_id),
+    "FOXcar am Haupteintrag, solange es das Auto gibt": geraet12("g_foxcar_haupt", teile.FOXCAR),
+    "FOXdev <Name> in seinem Untereintrag": geraet12("g_geraet", teile.HAUSHALTSGERAET + u_g12.subentry_id, unter=u_g12.subentry_id),
+    "FOXdev <Name> am Haupteintrag, solange es den Untereintrag gibt": geraet12("g_geraet_haupt", teile.HAUSHALTSGERAET + u_g12.subentry_id),
+    "ohne Kennung in einem bestehenden Untereintrag": geraet12("g_sonne", unter=u_s12.subentry_id),
+}
+check("T30 nicht loeschbar: die Zentrale, FOXsun, FOXdev, FOXcar mit dem Auto (auch noch am Haupteintrag), FOXdev <Name> mit seinem "
+      "Untereintrag (auch noch am Haupteintrag) und jedes Geraet in einem bestehenden Untereintrag",
+      not any(loeschbar12(g) for g in nicht12.values()), [n for n, g in nicht12.items() if loeschbar12(g)])
+verwaist12 = {
+    "FOXcar Box ohne Wallbox": geraet12("g_box", teile.FOXCAR_BOX),
+    "FOXdev <Name> mit der alten Kennung (Dose)": geraet12("g_alt", alt_dose0),
+    "FOXdev <Name> eines entfernten Untereintrags": geraet12("g_weg", teile.HAUSHALTSGERAET + "weg"),
+    "in einem Untereintrag, den es nicht mehr gibt": geraet12("g_unter_weg", alt_dose0, unter="weg"),
+    "ohne Kennung": geraet12("g_leer"),
+    "mit der Kennung der Zentrale eines anderen Eintrags": geraet12("g_fremd", teile.kennung("E99", teile.ZENTRALE)),
+}
+check("T31 loeschbar sind verwaiste Geraete: FOXcar Box ohne Wallbox, FOXdev <Name> mit der alten Kennung oder eines entfernten "
+      "Untereintrags, eins in einem Untereintrag, den es nicht mehr gibt, eins ohne oder mit fremder Kennung",
+      all(loeschbar12(g) for g in verwaist12.values()), [n for n, g in verwaist12.items() if not loeschbar12(g)])
+g_lebt = geraet12("g_lebt", teile.haushaltsgeraet("switch.neu"))
+entitaet12("g_lebt", "number.foxdev_neu_zyklusdauer", A.Zustand("90"))
+g_rest = geraet12("g_rest", teile.haushaltsgeraet("switch.alt"))
+entitaet12("g_rest", "number.foxdev_alt_zyklusdauer", A.Zustand("unavailable", {"restored": True}))
+entitaet12("g_rest", "sensor.fremd_am_geraet", A.Zustand("5"), eintrag="E_ANDERS")
+entitaet12("g_rest", "number.foxdev_alt_aus", A.Zustand("7"), aus="user")  # abgeschaltet: async_entries_for_device liefert ihn nicht
+entitaet12("g_rest", "number.foxdev_alt_ohne_zustand")
+g_unav = geraet12("g_unav", teile.haushaltsgeraet("switch.stoert"))
+entitaet12("g_unav", "number.foxdev_stoert_zyklusdauer", A.Zustand("unavailable"))
+check("T32 eine Entitaet dieses Eintrags, die FOXhome gerade stellt (Zustand ohne restored, auch unavailable), haelt ein sonst verwaistes "
+      "Geraet (etwa die Zyklusdauer eines Geraets, das zur Laufzeit dazukam); eine wiederhergestellte, eine ohne Zustand, eine "
+      "abgeschaltete oder eine eines anderen Eintrags nicht",
+      not loeschbar12(g_lebt) and not loeschbar12(g_unav) and loeschbar12(g_rest),
+      (loeschbar12(g_lebt), loeschbar12(g_unav), loeschbar12(g_rest)))
+ungeladen = []
+for zustand in (None, types.SimpleNamespace(value="not_loaded"), types.SimpleNamespace(value="setup_error")):
+    e_u = A.Eintrag(entry_id="E12")
+    e_u.subentries = e12.subentries
+    if zustand is not None:
+        e_u.state = zustand
+    ungeladen.append(any(loeschbar12(g, e_u) for g in verwaist12.values()))
+alle12 = list(nicht12.values()) + list(verwaist12.values()) + [g_lebt, g_rest, g_unav]
+check("T33 ohne geladenen Eintrag nichts (nicht geladen, Fehler, ohne Zustand); __init__.py hat async_remove_config_entry_device "
+      "(daran erkennt HA supports_remove_device), eine Koroutine, die fuer jedes Geraet wie teile.loeschbar antwortet",
+      ungeladen == [False, False, False] and inspect.iscoroutinefunction(getattr(paket, "async_remove_config_entry_device", None))
+      and [asyncio.run(paket.async_remove_config_entry_device(hass12, e12, g)) for g in alle12] == [loeschbar12(g) for g in alle12]
+      and [loeschbar12(g) for g in alle12].count(True) == len(verwaist12) + 1,
+      (ungeladen, [loeschbar12(g) for g in alle12]))
+
 print(f"{ZAHL - len(FEHLER)} von {ZAHL} bestanden")
 sys.exit(1 if FEHLER else 0)

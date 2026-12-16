@@ -21,6 +21,9 @@ Umbenennung), prueft werkzeuge/teileliste_ha.py.
   TL10  Auto (seit Stufe 5e): Name, Modell und die gelesenen Quellen aus dem Teil Auto (Rollen aus AUTO_GELESEN und der Kalender, nur
         Texte, ohne Rand), im Bestand App, Tracker und Kalender, nie Name, Modell oder die Meldung unter den Quellen; ohne Teil Auto leer
   TL11  seit (seit Stufe 5e): wann der Eintrag angelegt wurde (created_at als ISO), ohne Angabe null
+  TL12  Geraete (seit Stufe 4e, drittem Teil): je Geraet sein Schluessel (aus der Kennung des Teils) und die Dose von heute, ein
+        umgezogenes mit der neuen Dose, eins mit "geraet_" und Zahl mit seiner; ohne Dose kein Eintrag; die Geraete aus FOXdevs Liste
+        (bisherige: Schluessel gleich Dose); der Bestand allein hat keine Geraete
 
     /opt/homebrew/bin/python3.14 -I -B tests/test_teileliste.py
 """
@@ -274,6 +277,25 @@ wann11 = _dt.datetime(2026, 10, 25, 9, 30, tzinfo=_dt.timezone.utc)
 s11 = (TL.seit(types.SimpleNamespace(created_at=wann11)), TL.seit(types.SimpleNamespace()), TL.seit(types.SimpleNamespace(created_at=None)))
 check("TL11 seit (seit Stufe 5e): wann der Eintrag angelegt wurde (created_at als ISO), ohne Angabe null",
       s11 == ("2026-10-25T09:30:00+00:00", None, None) and "seit" in a3 and a3.get("seit") == TL.seit(e2), f"{s11} {a3.get('seit')}")
+
+# TL12: Geraete und ihre Dosen (seit Stufe 4e, drittem Teil, 16.12.2026)
+# ---------------------------------------------------------------------------------------------------------------------
+geraete12 = EI.Haushalt(teile=[
+    EI.Teil(EI.GERAET, EI.geraet_kennung("switch.dose_1"), "Bisher", {EI.GERAET_DOSE: "switch.dose_1"}),
+    EI.Teil(EI.GERAET, EI.geraet_kennung("switch.dose_2"), "Umgezogen", {EI.GERAET_DOSE: " switch.dose_3 "}),
+    EI.Teil(EI.GERAET, EI.geraet_kennung("geraet_1"), "Neu an der alten Dose", {EI.GERAET_DOSE: "switch.dose_2"}),
+    EI.Teil(EI.GERAET, "g9", "Ohne Dose", {}), EI.Teil(EI.GERAET, EI.geraet_kennung("switch.dose_4"), "Dose leer", {EI.GERAET_DOSE: " "}),
+    EI.Teil(EI.SPEICHER, "s1", "Speicher 1")])
+z12 = {name: TL.geraete_dosen(mit_haushalt(x)) for name, x in (("geraete", geraete12), ("leer", EI.Haushalt()))}
+be12 = TL.geraete_dosen(mit_haushalt(None))
+check("TL12 Geraete (seit Stufe 4e, drittem Teil): je Geraet sein Schluessel (aus der Kennung des Teils) und die Dose von heute, ein "
+      "umgezogenes mit der neuen Dose, eins mit \"geraet_\" und Zahl mit seiner; ohne Dose kein Eintrag; die Geraete aus FOXdevs Liste "
+      "(bisherige: Schluessel gleich Dose); der Bestand allein hat keine Geraete",
+      z12["geraete"] == {"switch.dose_1": "switch.dose_1", "switch.dose_2": "switch.dose_3", "geraet_1": "switch.dose_2"}
+      and z12["leer"] == {} and a3.get("geraete") == TL.geraete_dosen(e2) and a4.get("geraete") == a3.get("geraete")
+      and len(a3.get("geraete") or {}) == soll9["geraet"] and all(k == v for k, v in (a3.get("geraete") or {}).items())
+      and be12 == {} and BE.haushalt().von(EI.GERAET) == (),
+      f"{z12} {len(a3.get('geraete') or {})} {soll9['geraet']} {len(be12)}")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # TL06-TL08: nicht geladen, ohne Websocket, entladen

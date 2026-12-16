@@ -26,9 +26,10 @@ erste Takt laeuft, wenn HA gestartet ist (FOXplugs: schon in der Einrichtung). D
     uebernommen ist (prognose_eigen, schatten_haus_speicher.stand_zahlen), sonst aus FOXcores FOXplugs (Kopie, nur gelesen).
 Die sieben Dienste von FOXplugs meldet __init__.py unter foxhome an (uebernahme.geraete_dienste_anmelden, Rumpfe hier: rumpfe, mit
 FOXcores Schema; die Arbeit tun die Dienste ohne HA, geraete_dienste.py). Seit Stufe 3d der Gliederung (11.12.2026) nehmen die sechs
-Dienste eines Geraets das Geraet "FOXdev <Name>" als Ziel (target mit device_id; EigeneGeraete._ziel macht daraus die Kennung seiner
-Dose, mit der die Dienste rechnen). device_key allein gilt weiter, solange etwas ihn schickt (die Karte bis Stufe 5). Die Entitaeten von FOXdev (Status mit denselben Attributen
-wie sensor.foxplugs_status, Hauptschalter, Suchfenster, je Geraet eine Zyklusdauer) melden sich nur bei einer Aenderung (H18).
+Dienste eines Geraets das Geraet "FOXdev <Name>" als Ziel (target mit device_id; EigeneGeraete._ziel macht daraus seinen Schluessel,
+mit dem die Dienste rechnen; bei bisherigen Geraeten ist das die Dose). device_key allein gilt weiter, solange etwas ihn schickt (die Karte
+bis Stufe 5). Die Entitaeten von FOXdev (Status mit denselben Attributen wie sensor.foxplugs_status, Hauptschalter, Suchfenster, je
+Geraet eine Zyklusdauer) melden sich nur bei einer Aenderung (H18).
 
 5b (EigeneMeldungen): der Kern der Meldungen (kern/geraete_meldungen.py) wie im Schatten, aber er fuehrt aus: notify an die Handys,
 tts.speak und FOXplugs' Befehle (foxcore.foxplugs_befehl geht an FOXhomes eigenen Dienst foxhome.foxplugs_befehl), ueber die
@@ -612,6 +613,14 @@ class EigeneGeraete:
                 aus[str(eintrag["device_key"])] = str(eintrag.get("name") or "").strip() or str(eintrag["device_key"])
         return sorted(aus.items())
 
+    def dose_zu(self, schluessel: str) -> str:
+        """Stufe 4e: die Dose, die FOXdev heute fuer das Geraet mit diesem Schluessel schaltet (aus der Geraeteliste der Optionen);
+        ohne ein solches Geraet der Schluessel selbst (wie bisher, da war er die Dose)."""
+        for g in K._parse_foxplugs_devices(K._foxplugs_config(self.eintrag).get("foxplugs_devices")):
+            if K.device_key_for(g) == schluessel:
+                return str(g["switch_entity_id"])
+        return schluessel
+
     def _zyklus_nachziehen(self) -> None:
         if self.neue_entitaeten is None:
             return
@@ -631,9 +640,10 @@ class EigeneGeraete:
 
     def geraete_aus_einrichtung(self, geraete: Any) -> Optional[Dict[str, int]]:
         """Stufe 4d, zweiter Teil: FOXdevs Liste folgt den Geraeten der Einrichtung (einrichtung.liste_aus_geraeten: Name, Dose,
-        Leistungsmesser und Klasse aus dem Untereintrag, was FOXdev je Dose sonst fuehrt, bleibt), gespeichert und dem Ausfuehrer gemeldet
-        wie nach set_foxplugs. Von da an nimmt set_foxplugs keine Liste mehr an. Ohne geladene Liste (nicht bereit) nichts und None;
-        sonst, wie viele Geraete dazukamen, wegfielen und sich aenderten."""
+        Leistungsmesser und Klasse aus dem Untereintrag, was FOXdev je Geraet sonst fuehrt, bleibt), gespeichert und dem Ausfuehrer
+        gemeldet wie nach set_foxplugs. Von da an nimmt set_foxplugs keine Liste mehr an. Ohne geladene Liste (nicht bereit) nichts und
+        None; sonst, wie viele Geraete dazukamen, wegfielen und sich aenderten, gezaehlt nach ihrem Schluessel (Stufe 4e: ein Umzug auf
+        eine andere Dose ist eine Aenderung; die bisherige Liste aendert sich beim ersten Mal je Geraet, sie bekommt den Schluessel)."""
         if not self.bereit:
             return None
         self.liste_aus_einrichtung = True
@@ -647,8 +657,8 @@ class EigeneGeraete:
         neu = einrichtung.liste_aus_geraeten(geraete, alt)
         if neu == alt:
             return {"dazu": 0, "weg": 0, "geaendert": 0}
-        vorher = {g.get("switch_entity_id"): g for g in alt if isinstance(g, dict)}
-        nachher = {g["switch_entity_id"]: g for g in neu}
+        vorher = {einrichtung.listen_schluessel(g): g for g in alt if isinstance(g, dict)}
+        nachher = {g[einrichtung.GERAET_SCHLUESSEL]: g for g in neu}
         befund = {"dazu": len(set(nachher) - set(vorher)), "weg": len(set(vorher) - set(nachher)),
                   "geaendert": sum(1 for d in set(nachher) & set(vorher) if nachher[d] != vorher[d])}
         self._optionen_schreiben({K.CONF_FOXPLUGS: {**self.optionen, "foxplugs_devices": json.dumps(neu)}})
@@ -709,8 +719,8 @@ class EigeneGeraete:
         return rumpf
 
     def geraet_zum_ziel(self, device_id: Any) -> Optional[str]:
-        """Stufe 3d: die Kennung der Dose (device_key) zum Geraet "FOXdev <Name>" mit dieser ID in HAs Geraeteregister; None, wenn es
-        das Geraet nicht gibt oder es kein Haushaltsgeraet der Geraeteliste ist."""
+        """Stufe 3d: der Schluessel (device_key; bei bisherigen Geraeten die Dose) zum Geraet "FOXdev <Name>" mit dieser ID
+        in HAs Geraeteregister; None, wenn es das Geraet nicht gibt oder es kein Haushaltsgeraet der Geraeteliste ist."""
         geraet = dr.async_get(self.hass).async_get(str(device_id))
         if geraet is None or not self.entry_id:
             return None
@@ -1003,6 +1013,8 @@ class FoxdevZyklusdauer(FoxdevEntitaet, NumberEntity):
         self.device_key = device_key
         objekt = _slug(device_key.split(".", 1)[-1])
         self._einrichten(eigen, entry_id, f"{objekt}_zyklusdauer", "zyklusdauer", "mdi:timer-cog-outline")
+        # Stufe 4e: device_key ist der feste Schluessel des Geraets (bisher die Dose, an der es angelegt wurde), nicht die Dose von heute;
+        # so bleiben unique_id und entity_id, wenn das Geraet umzieht
         self._attr_unique_id = f"{entry_id}_foxdev_zyklusdauer_{_slug(device_key)}"
         teile.haushaltsgeraet_einordnen(self, entry_id, device_key, name)  # Stufe 4c: Geraet und Teil (Untereintrag)
 
@@ -1157,6 +1169,11 @@ class EigeneMeldungen(GeraeteMeldungenSchatten):
         if eid == self.status:
             return None if self.eigen is None else self.eigen.status_lesen()
         return super()._zustand_lesen(eid)
+
+    def _dose_zu(self, schluessel: str) -> str:
+        """Stufe 4e: die Dose eines Geraets der Meldungen (ihre Einrichtung nennt den Schluessel, bisher die Dose) aus FOXdevs Liste;
+        ohne FOXdev der Schluessel selbst."""
+        return self.eigen.dose_zu(schluessel) if self.eigen is not None else schluessel
 
     def status_gewechselt(self, status: Any, t: float) -> None:
         """5a: FOXhomes Status hat sich geaendert (wie HAs state_changed an sensor.foxplugs_status)."""

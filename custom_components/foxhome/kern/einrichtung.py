@@ -8,9 +8,9 @@ Geraet; FOXsun zeigt die Summen), Auto und Wallbox (hoechstens je eins; die Gera
 
 Aus den Teilen entsteht die Freigabeliste (`freigaben`): FOXhome ruft einen Dienst nur an einem Ziel, das ein Teil ihm zuweist, Zeile fuer
 Zeile wie bis 4b die feste Liste in uebernahme.py (Domain, Dienst, Ziel; das Ziel ist die Entitaet, bei notify der Name des Dienstes, bei
-persistent_notification die Kennung der Meldung, bei ocpp das Geraet der Box, bei FOXhomes Befehlsdienst die Dose). Was zu keinem Teil
-gehoert (die PV-Rechnung des Betreibers), reicht die Integration als `zusaetzlich` herein. Ein Ziel in der falschen Domaene gibt nichts
-frei: lieber ein verweigerter Aufruf als ein Schalter, den kein Teil meint (`maengel` nennt es).
+persistent_notification die Kennung der Meldung, bei ocpp das Geraet der Box, bei FOXhomes Befehlsdienst der Schluessel des Geraets).
+Was zu keinem Teil gehoert (die PV-Rechnung des Betreibers), reicht die Integration als `zusaetzlich` herein. Ein Ziel in der falschen
+Domaene gibt nichts frei: lieber ein verweigerter Aufruf als ein Schalter, den kein Teil meint (`maengel` nennt es).
 
 Die Zeilen der Geraete sind wie bisher getrennt: 5a (die Dose schalten, die Meldung "liess sich nicht starten") und 5b (die Meldungen und
 der Befehlsdienst; Handy und Sprachdienst als Platzhalter, welche gelten, sagt die Einrichtung der Meldungen). Nur ihr Teil ruft sie. Die
@@ -25,7 +25,13 @@ des Eintrags, jedes Teil ein Untereintrag. Die Untereintraege der Geraete folgte
 
 Seit 4d, zweitem Teil, traegt die Einrichtung die Geraete: Der Dialog "Geraet" legt sie an und aendert sie (`geraet_pruefen`,
 `geraet_teil`), FOXdevs Liste folgt den Untereintraegen (`liste_aus_geraeten`). Was FOXdev je Geraet sonst fuehrt (die Zyklusdauer von
-Hand, "nur jetzt", die Voreinstellungen), bleibt je Dose in der Liste.
+Hand, "nur jetzt", die Voreinstellungen), bleibt je Geraet in der Liste.
+
+Seit Stufe 4e, drittem Teil (16.12.2026, Ablage je Geraet): Jedes Geraet hat einen festen Schluessel (`geraet_schluessel`, in der
+Kennung seines Teils; FOXdevs device_key), nach dem FOXdev seine Ablage ordnet. Die Dose ist nur noch, was FOXdev schaltet, und laesst
+sich im Dialog aendern; Gelerntes, Programme, Zyklusdauer und Verlauf bleiben beim Geraet. Die Freigaben schalten die Dose und nennen
+bei der Meldung "liess sich nicht starten" und beim Befehlsdienst den Schluessel. Bei jedem bisherigen Geraet ist der Schluessel seine
+Dose von damals; ein neues bekommt seine Dose, ausser ein anderes traegt sie schon als Schluessel (`geraet_schluessel_neu`).
 
 Seit 4d, drittem Teil, ist die Wallbox ein Dialog (`wallbox_pruefen`, `wallbox_teil`), und ihr Zugang (Adresse, Benutzer und Passwort
 der eigenen Schnittstelle der Box) steht im Teil, unter eigenen Schluesseln ohne Marke (`BOX_ZUGANG`; die Optionen nannten sie nach der
@@ -134,14 +140,16 @@ BOX_VERFUEGBAR = "verfuegbar_schalter"  # switch: Verfuegbarkeit
 BOX_FREIGABE = "freigabe"  # input_boolean: die Anzeige der Ladefreigabe
 
 # Geraet
-GERAET_DOSE = "dose"  # switch: die Steckdose (zugleich die Kennung des Geraets in FOXdevs Liste)
+GERAET_DOSE = "dose"  # switch: die Steckdose, die FOXdev schaltet (seit Stufe 4e, drittem Teil, im Dialog aenderbar)
 GERAET_LEISTUNG = "leistung"  # sensor: der Leistungsmesser an der Dose
 GERAET_KLASSE = "klasse"  # die Klasse in FOXdevs Liste (prueft der Kern der Geraete)
 GERAET_NAME = "name"  # nur im Dialog (4d): der Name, im Untereintrag sein Titel, in FOXdevs Liste "name"
+GERAET_VORSATZ = "geraet_"  # die Kennung eines Geraets (unique_id seines Untereintrags) ist dieser Vorsatz und sein Schluessel
+GERAET_SCHLUESSEL = "device_key"  # Stufe 4e: der Schluessel in FOXdevs Liste (fest; ordnet die Ablage, die Dose schaltet)
 
 # Feste Namen der Zeilen der Geraete (wie FOXplugs und seine 10 Automationen; keine Entitaet eines Haushalts)
-MELDUNG_STARTFEHLER = "foxplugs_start_failed_"  # + die Dose: die Meldung "liess sich nicht starten"
-BEFEHLSDIENST = ("foxhome", "foxplugs_befehl")  # FOXhomes eigener Befehlsdienst der Geraete, Ziel ist die Dose
+MELDUNG_STARTFEHLER = "foxplugs_start_failed_"  # + der Schluessel des Geraets: die Meldung "liess sich nicht starten"
+BEFEHLSDIENST = ("foxhome", "foxplugs_befehl")  # FOXhomes eigener Befehlsdienst der Geraete, Ziel ist der Schluessel des Geraets
 PLATZHALTER_HANDY = "<handy der geraete>"  # ein Handy aus der Einrichtung der Meldungen der Geraete
 PLATZHALTER_SPRACHDIENST = "<sprachdienst der geraete>"  # der Sprachdienst der Ansage (mit den Tablets)
 
@@ -338,8 +346,9 @@ def maengel(h: Haushalt) -> List[str]:
 
 def geraete_aus_liste(geraete: Iterable[Any]) -> Tuple[Teil, ...]:
     """Die Teile der Geraete aus FOXdevs Geraeteliste, in ihrer Reihenfolge (je Eintrag name, switch_entity_id, power_entity_id und
-    profile, wie kern/geraete._parse_foxplugs_devices sie liefert). Kennung "geraet_" und die Dose (bis 4c), Titel der Name (ohne Namen
-    die Dose). Ein Eintrag ohne Dose bleibt liegen; was sonst nicht stimmt, nennt maengel."""
+    profile, wie kern/geraete._parse_foxplugs_devices sie liefert, seit Stufe 4e dazu device_key). Kennung "geraet_" und der Schluessel
+    des Geraets (device_key; ohne ihn die Dose, wie bisher), Titel der Name (ohne Namen die Dose). Ein Eintrag ohne Dose bleibt liegen;
+    was sonst nicht stimmt, nennt maengel."""
     teile: List[Teil] = []
     for g in geraete:
         if not isinstance(g, Mapping):
@@ -351,7 +360,9 @@ def geraete_aus_liste(geraete: Iterable[Any]) -> Tuple[Teil, ...]:
         for rolle, schluessel in ((GERAET_LEISTUNG, "power_entity_id"), (GERAET_KLASSE, "profile")):
             if g.get(schluessel):
                 daten[rolle] = g[schluessel]
-        teile.append(Teil(GERAET, geraet_kennung(dose), str(g.get("name") or "").strip() or dose, daten))
+        fest = g.get(GERAET_SCHLUESSEL)
+        fest = fest.strip() if isinstance(fest, str) and fest.strip() else dose  # Stufe 4e: der feste Schluessel, ohne ihn die Dose
+        teile.append(Teil(GERAET, geraet_kennung(fest), str(g.get("name") or "").strip() or dose, daten))
     return tuple(teile)
 
 
@@ -447,9 +458,12 @@ def freigaben(h: Haushalt, zusaetzlich: Iterable[Zeile] = ()) -> Freigaben:
         dose = g.daten.get(GERAET_DOSE)
         if not _in(dose, "switch"):
             continue  # eine Dose zweimal gibt dieselben Zeilen (Mengen)
+        # Stufe 4e: geschaltet wird die Dose; die Meldung und der Befehlsdienst nennen das Geraet mit seinem Schluessel (device_key), der
+        # nach einem Umzug auf eine andere Dose bleibt (bis dahin war er die Dose)
+        fest = geraet_schluessel(g.kennung, g.daten) or dose
         nur_5a.update((("switch", "turn_on", dose), ("switch", "turn_off", dose),
-                       ("persistent_notification", "create", MELDUNG_STARTFEHLER + dose)))
-        nur_5b.add((*BEFEHLSDIENST, dose))
+                       ("persistent_notification", "create", MELDUNG_STARTFEHLER + fest)))
+        nur_5b.add((*BEFEHLSDIENST, fest))
     if nur_5b:
         nur_5b.update((("notify", PLATZHALTER_HANDY, PLATZHALTER_HANDY), ("tts", "speak", PLATZHALTER_SPRACHDIENST)))
     return Freigaben(erlaubt=frozenset(zeilen | nur_5a | nur_5b), nur_5a=frozenset(nur_5a), nur_5b=frozenset(nur_5b),
@@ -467,9 +481,49 @@ def zusammenfassung(f: Freigaben) -> dict:
 
 # Stufe 4d, zweiter Teil (11.12.2026): die Einrichtung traegt die Geraete. Der Dialog "Geraet" prueft hier, was eingegeben wurde, und
 # FOXdevs Liste folgt den Untereintraegen der Geraete.
-def geraet_kennung(dose: str) -> str:
-    """Die feste Kennung eines Geraets (die unique_id seines Untereintrags): "geraet_" und die Dose, wie seit 4c."""
-    return f"geraet_{dose}"
+# Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): FOXdev ordnet seine Ablage (Gelerntes, Programme, Zyklusdauer, Verlauf) nach
+# dem Schluessel des Geraets, nicht nach seiner Dose. Der Schluessel steckt fest in der Kennung des Teils ("geraet_" und der
+# Schluessel), vergeben beim Anlegen: die Dose von damals (so bei jedem bisherigen Geraet; FOXdevs Zeilen, die unique_id der
+# Zyklusdauer und die Meldungen tragen ihn schon), oder "geraet_" und eine Zahl, wenn ein anderes Geraet diese Dose als Schluessel
+# traegt. Zieht ein Geraet um, aendert der Dialog nur die Dose; Kennung und Schluessel bleiben.
+def geraet_kennung(schluessel: str) -> str:
+    """Die feste Kennung eines Geraets (die unique_id seines Untereintrags): "geraet_" und sein Schluessel (bei bisherigen Geraeten
+    die Dose)."""
+    return f"{GERAET_VORSATZ}{schluessel}"
+
+
+def geraet_schluessel(kennung: Any, daten: Optional[Mapping[str, Any]] = None) -> Optional[str]:
+    """Stufe 4e: der Schluessel eines Geraets (device_key in FOXdevs Liste und Ablage) aus der Kennung seines Teils, nie aus der Dose von
+    heute. Ohne Kennung dieser Form ("geraet_" und etwas) die Dose der Daten wie bisher, ohne Dose None."""
+    if isinstance(kennung, str) and kennung.startswith(GERAET_VORSATZ) and len(kennung) > len(GERAET_VORSATZ):
+        return kennung[len(GERAET_VORSATZ):]
+    dose = (daten or {}).get(GERAET_DOSE)
+    return dose if isinstance(dose, str) and dose else None
+
+
+def geraet_schluessel_neu(dose: str, andere: Iterable[Teil]) -> str:
+    """Stufe 4e: der Schluessel eines neuen Geraets: seine Dose, wie bisher (dann bleiben FOXdevs Zeilen und die unique_id der Zyklusdauer
+    in der Form von bisher, und die Karte findet den Zaehler der Dose ueber ihn). Traegt ein anderes Geraet die Dose schon als Schluessel
+    (es zog von ihr weg), "geraet_" und die kleinste Zahl ab 1, die keins traegt; sonst teilten sich zwei Geraete Kennung und Ablage."""
+    vergeben = {geraet_schluessel(t.kennung, t.daten) for t in andere if t.art == GERAET}
+    if dose not in vergeben:
+        return dose
+    nummer = 1
+    while f"{GERAET_VORSATZ}{nummer}" in vergeben:
+        nummer += 1
+    return f"{GERAET_VORSATZ}{nummer}"
+
+
+def listen_schluessel(eintrag: Any) -> Optional[str]:
+    """Stufe 4e: der Schluessel eines Eintrags in FOXdevs Liste, wie sie gespeichert ist, so wie der Kern der Geraete ihn liest
+    (kern/geraete._parse_foxplugs_devices, dann device_key_for): device_key ohne Rand, ohne ihn die Dose ohne Rand (in bisherigen
+    Listen und in denen von set_foxplugs); sonst None."""
+    if not isinstance(eintrag, Mapping):
+        return None
+    fest = eintrag.get(GERAET_SCHLUESSEL)
+    if isinstance(fest, str) and fest.strip():
+        return fest.strip()
+    return str(eintrag.get("switch_entity_id") or "").strip() or None
 
 
 def geraet_pruefen(eingabe: Mapping[str, Any], andere: Iterable[Teil], klassen: Iterable[str]) -> Dict[str, str]:
@@ -496,31 +550,39 @@ def geraet_pruefen(eingabe: Mapping[str, Any], andere: Iterable[Teil], klassen: 
     return fehler
 
 
-def geraet_teil(eingabe: Mapping[str, Any]) -> Teil:
-    """Das Teil eines Geraets aus einer geprueften Eingabe des Dialogs: Kennung aus der Dose, Titel der Name (ohne Rand), Daten Dose,
-    Leistungsmesser und Klasse."""
+def geraet_teil(eingabe: Mapping[str, Any], andere: Iterable[Teil] = ()) -> Teil:
+    """Das Teil eines Geraets aus einer geprueften Eingabe des Dialogs: Kennung aus dem Schluessel eines neuen Geraets
+    (geraet_schluessel_neu; andere: die anderen Teile des Haushalts, seit Stufe 4e), Titel der Name (ohne Rand), Daten Dose,
+    Leistungsmesser und Klasse. Beim Aendern zaehlen nur Titel und Daten: die Kennung des Untereintrags bleibt, auch mit einer anderen
+    Dose."""
     dose = str(eingabe[GERAET_DOSE])
-    return Teil(GERAET, geraet_kennung(dose), str(eingabe[GERAET_NAME]).strip(),
+    return Teil(GERAET, geraet_kennung(geraet_schluessel_neu(dose, andere)), str(eingabe[GERAET_NAME]).strip(),
                 {GERAET_DOSE: dose, GERAET_LEISTUNG: str(eingabe[GERAET_LEISTUNG]), GERAET_KLASSE: str(eingabe[GERAET_KLASSE])})
 
 
 def liste_aus_geraeten(geraete: Iterable[Teil], liste: Any) -> List[Dict[str, Any]]:
     """FOXdevs Geraeteliste aus den Geraeten der Einrichtung, in ihrer Reihenfolge: Name (der Titel), Dose, Leistungsmesser und Klasse
-    aus dem Teil, alles andere je Dose aus der bisherigen Liste (liste: FOXdevs Liste, wie sie gespeichert ist, als Liste von dicts).
-    Was die bisherige Liste ohne Geraet der Einrichtung nennt, faellt weg; ein Geraet ohne Dose oder mit einer Dose, die schon vorkam,
-    auch."""
+    aus dem Teil, seit Stufe 4e dazu der Schluessel des Geraets (device_key, aus seiner Kennung); alles andere je Schluessel aus der
+    bisherigen Liste (liste: FOXdevs Liste, wie sie gespeichert ist, als Liste von dicts; ein Eintrag ohne device_key hat die Dose als
+    Schluessel, listen_schluessel). So bleibt beim Umzug auf eine andere Dose, was FOXdev je Geraet fuehrt, und eine bisherige Liste
+    bekommt genau einmal je Geraet den Schluessel dazu. Was die bisherige Liste ohne Geraet der Einrichtung nennt, faellt weg; ein Geraet
+    ohne Dose, mit einer Dose oder einem Schluessel, die schon vorkamen, auch."""
     alt: Dict[str, Mapping[str, Any]] = {}
     for g in liste if isinstance(liste, (list, tuple)) else ():
-        if isinstance(g, Mapping) and isinstance(g.get("switch_entity_id"), str):
-            alt.setdefault(g["switch_entity_id"], g)
+        schluessel = listen_schluessel(g)
+        if schluessel is not None:
+            alt.setdefault(schluessel, g)
     aus: List[Dict[str, Any]] = []
     for t in geraete:
         dose = t.daten.get(GERAET_DOSE) if t.art == GERAET else None
+        fest = geraet_schluessel(t.kennung, t.daten) if dose else None
         if not isinstance(dose, str) or not dose or any(g["switch_entity_id"] == dose for g in aus):
             continue
-        g = dict(alt.get(dose) or {})
+        if any(g[GERAET_SCHLUESSEL] == fest for g in aus):  # Stufe 4e: ein Schluessel zweimal (zwei Untereintraege, eine Kennung)
+            continue
+        g = dict(alt.get(fest) or {})
         g.update({"name": str(t.titel), "switch_entity_id": dose, "power_entity_id": str(t.daten.get(GERAET_LEISTUNG) or ""),
-                  "profile": str(t.daten.get(GERAET_KLASSE) or "")})
+                  "profile": str(t.daten.get(GERAET_KLASSE) or ""), GERAET_SCHLUESSEL: fest})
         aus.append(g)
     return aus
 

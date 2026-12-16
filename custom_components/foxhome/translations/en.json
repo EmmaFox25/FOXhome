@@ -78,21 +78,23 @@
           "data_description": {
             "name": "The name of the appliance in FOXdev and in notifications.",
             "klasse": "Decides when FOXdev starts the appliance and how it detects the end.",
-            "dose": "The switch of the socket. It cannot be changed later: another socket is a new appliance.",
+            "dose": "The switch of the socket. If the appliance moves later, change it under “Change appliance”.",
             "leistung": "The power at the socket, in W or kW."
           }
         },
         "reconfigure": {
           "title": "Change appliance",
-          "description": "Socket: {dose}. It stays, because FOXdev learns by it. For another socket, remove the appliance and add it again.",
+          "description": "What FOXdev has learned about the appliance (programs, cycle duration, history) stays with the appliance, also on another socket.",
           "data": {
             "name": "Name",
             "klasse": "Class",
+            "dose": "Socket",
             "leistung": "Power meter"
           },
           "data_description": {
             "name": "The name of the appliance in FOXdev and in notifications.",
             "klasse": "Decides when FOXdev starts the appliance and how it detects the end.",
+            "dose": "The switch of the socket the appliance is on now.",
             "leistung": "The power at the socket, in W or kW."
           }
         }

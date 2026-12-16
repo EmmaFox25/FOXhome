@@ -15,6 +15,8 @@ HA-Attrappe (tests/_ha_attrappe.py), ohne Home Assistant.
   neben die von HA (GL.vergleich, wie den Kern allein in tests/test_geraete_meldungen.py). Gezielt gehen damit der fehlende und der
   zusaetzliche Aufruf, die Kennung eine Sekunde spaeter, die abgeleiteten Aufrufe, Laeufe vor dem Start und fremde Automationen (das
   war der Vergleich). Die echte Maschine pruefte bis dahin werkzeuge/geraete_meldungen_schatten_ha.py (mit dem Vergleich weg).
+- Seit Stufe 4e, drittem Teil (16.12.2026, Ablage je Geraet): die Einrichtung nennt ein Geraet mit seinem Schluessel; beobachtet und
+  gelesen wird die Dose, an der es heute haengt (_dose_zu), in den Quellen unter dem Schluessel.
 
     /opt/homebrew/bin/python3.14 tests/test_schatten_geraete_meldungen.py
 """
@@ -444,6 +446,40 @@ def teil_spaeter_wecker():
           [a.daten for a in r_alt.aufrufe] != [a.daten for a in r_neu.aufrufe], str([a.daten for a in r_alt.aufrufe])[:300])
 
 
+def teil_dose_je_geraet():
+    """Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): zieht ein Geraet auf eine andere Dose um, nennt die Einrichtung der
+    Meldungen es weiter mit seinem Schluessel (bisher die Dose); die Grundlage beobachtet und liest die Dose von heute (_dose_zu; in
+    geraete_eigen fragt sie FOXdevs Liste) und fuehrt ihren Zustand in den Quellen unter dem Schluessel, so wie der Kern ihn sucht."""
+    L = Lauf(_fertig_szenario())
+    L.an()
+    k = next(f.geraet for f in L.konfig.fertig if f.geraet)
+    neu = "switch.dose_umgezogen"
+    L.schatten._dose_zu = lambda schluessel: neu if schluessel == k else schluessel
+    L.hass.states.werte[neu] = _zustand("on")
+    L.hass.states.werte[k] = _zustand("off")  # die alte Dose: jetzt ein anderes Geraet oder keins
+    UHR.t = L.sz["start"]
+    L.starten()
+    s = L.schatten
+    vorher = dict(s.quellen(UHR.t).dosen)
+    UHR.t += 5
+    L._dose(neu, "off")
+    nachher = dict(s.quellen(UHR.t).dosen)
+    check("Stufe 4e: die Dose eines umgezogenen Geraets wird beobachtet und unter seinem Schluessel gelesen, die alte nicht; ein Wechsel "
+          "an der neuen Dose kommt an",
+          s.bereit and vorher.get(k) == "on" and nachher.get(k) == "off" and neu not in vorher and neu in s._dosen and k not in s._dosen
+          and s._dose_von.get(k) == neu, f"{vorher.get(k)} {nachher.get(k)} {sorted(s._dosen)[:6]}")
+    L.ab_()
+    L = Lauf(_fertig_szenario())
+    L.an()
+    UHR.t = L.sz["start"]
+    L.starten()
+    schluessel = [f.geraet for f in L.konfig.fertig if f.geraet] + [x.geraet for x in L.konfig.sperr if x.geraet]
+    check("Stufe 4e: ohne Umzug (die Grundlage allein) ist die Dose der Schluessel selbst, wie in HAs Automationen",
+          L.schatten.bereit and L.schatten._dose_von == {x: x for x in schluessel} and set(L.schatten._dosen) == set(schluessel),
+          f"{len(L.schatten._dose_von)} {len(schluessel)}")
+    L.ab_()
+
+
 def teil_konfiguration():
     sonne = json.load(open(SONNE_JSON, encoding="utf-8"))
     check("Konfiguration: die beiden Automationen Sonne morgen werden an ihrem Aufbau erkannt, andere nicht",
@@ -573,6 +609,7 @@ if not _pfad.OEFFENTLICH:  # der Wortlaut der Automationen der Anlage bleibt pri
 teil_konfiguration_ha_versionen()
 teil_gezielt()
 teil_spaeter_wecker()
+teil_dose_je_geraet()
 if not _pfad.OEFFENTLICH:  # die Gegenprobe mit echten Zustaenden bleibt privat (Stufe 6c)
     teil_wiedergabe()
 print(f"{ZAHL - len(FEHLER)} von {ZAHL} bestanden")

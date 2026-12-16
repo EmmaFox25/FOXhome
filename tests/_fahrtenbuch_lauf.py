@@ -127,6 +127,7 @@ class Lauf:
         self.s = szenario
         self.antworter = antworter  # (Aufruf, Daten) -> (Zeit, Antwort) oder None: dann wie im Pruefstand
         self.vorlage_selbst = szenario.get("vorlage_selbst", True)
+        self.km_faktor = szenario.get("km_faktor")  # seit 16.12.2026: der Faktor der Strecke (fahrtenbuch_eigen), sonst keiner
         self.st: Dict[str, F.Stand] = {}  # entity_id -> Stand
         self.zeilen: Dict[str, List[list]] = {e: [] for e in ZEILEN_FUER}
         self.z = F.Zustand(**{**{k: v for k, v in szenario.get("merk", {}).items()},
@@ -142,7 +143,7 @@ class Lauf:
     # ---- Quellen
     def quellen(self, t: float) -> F.Quellen:
         k = {ENTITAETEN[e]: s for e, s in self.st.items() if e in ENTITAETEN}
-        return F.Quellen(jetzt=t, namen=NAMEN, **k)
+        return F.Quellen(jetzt=t, namen=NAMEN, km_faktor=self.km_faktor, **k)
 
     def _zeile(self, eid: str, stand: F.Stand) -> None:
         if eid in self.zeilen:

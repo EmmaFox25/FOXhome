@@ -25,7 +25,10 @@ async_get_or_create aktualisiert Geraet, Name und Klasse, die entity_id nur mit 
 
 Die Kennung eines Geraets ist fest und nie aus etwas abgeleitet, das sich aendern kann: die Eintrags-ID und der Teil. Bei einem
 Haushaltsgeraet diente bis Stufe 4c die entity_id seiner Dose als Kennung, wie fuer seine Ablage; seit 4c ist es der Untereintrag
-seines Teils (haushaltsgeraet_teil; ohne Untereintrag, etwa vor der Migration, wie bisher die Dose).
+seines Teils (haushaltsgeraet_teil; ohne Untereintrag, etwa vor der Migration, wie bisher die Dose). Seit Stufe 4e, drittem Teil
+(16.12.2026, Ablage je Geraet), findet FOXhome den Untereintrag ueber den Schluessel des Geraets (device_key, fest in der Kennung des
+Teils; bei bisherigen Geraeten die Dose), nicht ueber die Dose von heute: Zieht ein Geraet um, bleiben Geraet "FOXdev <Name>" und
+Zyklusdauer, wo sie sind.
 
 Seit Stufe 4c (11.12.2026) gehoeren FOXcar, FOXcar Box und die Haushaltsgeraete je einem Untereintrag des Eintrags (migration.py). Jede
 Entitaet merkt sich ihren Teil (einordnen); `hinzufuegen` legt sie im Untereintrag des Teils an (`untereintrag`), sonst haengte HA
@@ -54,7 +57,7 @@ FOXSUN = "foxsun"
 FOXCAR = "foxcar"
 FOXCAR_BOX = "foxcar_box"
 FOXDEV = "foxdev"
-HAUSHALTSGERAET = "foxdev_"  # davor: der Teil eines Haushaltsgeraets ist "foxdev_" und die Kennung seiner Dose
+HAUSHALTSGERAET = "foxdev_"  # davor: der Teil eines Haushaltsgeraets ist "foxdev_" und sein Schluessel (bei bisherigen Geraeten die Dose)
 
 HERSTELLER = "FOXhome"
 NAMEN = {ZENTRALE: "FOXhome", FOXSUN: "FOXsun", FOXCAR: "FOXcar", FOXCAR_BOX: "FOXcar Box", FOXDEV: "FOXdev"}
@@ -63,7 +66,7 @@ MODELLE = {ZENTRALE: "Zentrale", FOXSUN: "Sonne, Haus, Netz und Speicher", FOXCA
 MODELL_HAUSHALTSGERAET = "Haushaltsgerät"
 
 _ZENTRALEN: Dict[str, Tuple[str, Any]] = {}  # Eintrags-ID -> (Geraete-ID der Zentrale, HAs Geraeteregister), von zentrale_anlegen
-_GERAETE: Dict[str, Dict[str, str]] = {}  # Stufe 4c: Eintrags-ID -> {Dose: ID des Untereintrags ihres Geraets}, von geraete_merken
+_GERAETE: Dict[str, Dict[str, str]] = {}  # Stufe 4c: Eintrags-ID -> {Schluessel: ID des Untereintrags seines Geraets}, geraete_merken
 _ART = {FOXCAR: E.AUTO, FOXCAR_BOX: E.WALLBOX}  # Stufe 4c: die Geraete, die je einem Teil gehoeren, und seine Art
 TEIL_ATTRIBUT = "_foxhome_teil"  # Stufe 4c: an jeder Entitaet ihr Teil (einordnen), fuer hinzufuegen
 # Stufe 5b (12.12.2026): Eintrags-ID -> {unique_id: feste entity_id}, von hinzufuegen, fuer die Teileliste der Karte (teileliste.py)
@@ -76,8 +79,8 @@ def kennung(entry_id: str, teil: str) -> tuple:
 
 
 def haushaltsgeraet(device_key: Any) -> str:
-    """Der Teil eines Haushaltsgeraets: "foxdev_" und die Kennung seiner Dose, so geschrieben wie in der unique_id seiner Zyklusdauer
-    (FOXcores slug: Kleinbuchstaben, Ziffern, sonst "_")."""
+    """Der Teil eines Haushaltsgeraets: "foxdev_" und sein Schluessel (device_key; bei bisherigen Geraeten die Dose), so geschrieben
+    wie in der unique_id seiner Zyklusdauer (FOXcores slug: Kleinbuchstaben, Ziffern, sonst "_")."""
     slug = re.sub(r"[^a-z0-9]+", "_", str(device_key or "").strip().lower()).strip("_") or "unknown"
     return HAUSHALTSGERAET + slug
 
@@ -120,14 +123,16 @@ def info(entry_id: str, teil: str, name: Optional[str] = None) -> DeviceInfo:
 
 
 def geraete_merken(entry: Any) -> None:
-    """Stufe 4c: merkt sich zu jeder Dose den Untereintrag ihres Geraets (bei der Einrichtung vor den Plattformen)."""
-    _GERAETE[entry.entry_id] = {str(u.data.get(E.GERAET_DOSE)): sid for sid, u in (getattr(entry, "subentries", None) or {}).items()
-                                if u.subentry_type == E.GERAET and u.data.get(E.GERAET_DOSE)}
+    """Stufe 4c: merkt sich zu jedem Geraet den Untereintrag (bei der Einrichtung vor den Plattformen), seit Stufe 4e nach seinem
+    Schluessel (einrichtung.geraet_schluessel aus der Kennung des Untereintrags; bisher die Dose), nicht nach der Dose von heute."""
+    _GERAETE[entry.entry_id] = {str(E.geraet_schluessel(u.unique_id, u.data)): sid
+                                for sid, u in (getattr(entry, "subentries", None) or {}).items()
+                                if u.subentry_type == E.GERAET and E.geraet_schluessel(u.unique_id, u.data)}
 
 
 def haushaltsgeraet_teil(entry_id: str, device_key: Any) -> str:
     """Der Teil eines Haushaltsgeraets: seit 4c mit Untereintrag "foxdev_" und dessen ID (die Kennung ohne die Dose), sonst wie bisher
-    "foxdev_" und die Dose (haushaltsgeraet)."""
+    "foxdev_" und der Schluessel (haushaltsgeraet). device_key ist der Schluessel des Geraets (seit Stufe 4e nicht die Dose von heute)."""
     sid = _GERAETE.get(entry_id, {}).get(str(device_key))
     return HAUSHALTSGERAET + sid if sid else haushaltsgeraet(device_key)
 
@@ -145,9 +150,9 @@ def haushaltsgeraet_einordnen(entitaet: Any, entry_id: str, device_key: Any, nam
 
 
 def haushaltsgeraet_schluessel(entry_id: str, kennungen: Any, schluessel: Any) -> Optional[str]:
-    """Stufe 3d: die Kennung der Dose (device_key) zum Geraet "FOXdev <Name>" mit diesen Kennungen aus HAs Geraeteregister
-    (identifiers); schluessel sind die Kennungen der Dosen in der Geraeteliste. None, wenn die Kennungen kein Haushaltsgeraet dieses
-    Eintrags nennen (etwa FOXdev selbst, FOXcar oder ein Geraet einer anderen Integration)."""
+    """Stufe 3d: der Schluessel (device_key; bei bisherigen Geraeten die Dose) zum Geraet "FOXdev <Name>" mit diesen Kennungen
+    aus HAs Geraeteregister (identifiers); schluessel sind die Schluessel der Geraete in der Geraeteliste. None, wenn die Kennungen kein
+    Haushaltsgeraet dieses Eintrags nennen (etwa FOXdev selbst, FOXcar oder ein Geraet einer anderen Integration)."""
     vorhanden = set(kennungen or ())
     for k in schluessel:
         if kennung(entry_id, haushaltsgeraet(k)) in vorhanden or kennung(entry_id, haushaltsgeraet_teil(entry_id, k)) in vorhanden:
@@ -236,3 +241,55 @@ def schatten_vergessen(hass: Any, entry_id: str) -> list:
             register.async_remove(entity_id)
             weg.append(entity_id)
     return weg
+
+
+# 16.12.2026 (Plan Abschnitt 3, Stufe 1: "spaeter: Geraete in HA loeschen"): Ehe HA ein Geraet aus dem Register nimmt, fragt es die
+# Integration (async_remove_config_entry_device in __init__.py); nimmt es eins, gehen die Entitaeten dieses Eintrags am Geraet mit
+# (Quelltext 2026.10.4: components/config/device_registry.py, _async_remove_device; helpers/entity_registry.py, async_device_modified).
+# Den Knopf "Loeschen" zeigt HAs Oberflaeche an jedem Geraet eines geladenen Eintrags, dessen Integration die Funktion hat
+# (supports_remove_device, je Eintrag); lehnt FOXhome ab, zeigt HA einen Fehler, und das Geraet bleibt.
+# Loeschbar ist nur ein verwaistes Geraet: nicht die Zentrale, keins eines bestehenden Teils (FOXsun und FOXdev gibt es immer, FOXcar mit
+# dem Auto, FOXcar Box mit der Wallbox, "FOXdev <Name>" mit dem Untereintrag seines Geraets), keins in einem bestehenden Untereintrag (das
+# nimmt HA mit dem Untereintrag weg) und keins, an dem eine Entitaet steht, die FOXhome gerade stellt (ihr Zustand ohne restored; etwa die
+# Zyklusdauer eines Geraets, das zur Laufzeit dazukam und bis zum naechsten Start am Eintrag steht). Ohne geladenen Eintrag weiss FOXhome
+# nicht, was lebt: dann keins.
+GELADEN = "loaded"  # HAs ConfigEntryState.LOADED (sein Wert)
+
+
+def lebende_teile(entry: Any) -> set:
+    """Die Teile, die es in diesem Eintrag gibt: Zentrale, FOXsun und FOXdev immer, FOXcar mit dem Untereintrag des Autos, FOXcar Box mit
+    dem der Wallbox, je Untereintrag eines Haushaltsgeraets sein Teil (wie haushaltsgeraet_teil)."""
+    unter = getattr(entry, "subentries", None) or {}
+    arten = {u.subentry_type for u in unter.values()}
+    lebend = {ZENTRALE, FOXSUN, FOXDEV}
+    lebend |= {teil for teil, art in _ART.items() if art in arten}
+    lebend |= {HAUSHALTSGERAET + sid for sid, u in unter.items() if u.subentry_type == E.GERAET}
+    return lebend
+
+
+def verwaist(entry: Any, geraet: Any, gestellt: bool) -> bool:
+    """Ist das Geraet verwaist? Keine Entitaet daran, die FOXhome gerade stellt (gestellt), nicht in einem bestehenden Untereintrag, und
+    keine seiner Kennungen nennt einen lebenden Teil dieses Eintrags."""
+    if gestellt:
+        return False
+    if getattr(geraet, "config_subentry_id", None) in (getattr(entry, "subentries", None) or {}):
+        return False
+    kennungen = set(getattr(geraet, "identifiers", None) or ())
+    return not any(kennung(entry.entry_id, teil) in kennungen for teil in lebende_teile(entry))
+
+
+def loeschbar(hass: Any, entry: Any, geraet: Any) -> bool:
+    """Fuer async_remove_config_entry_device: darf HA das Geraet loeschen? Nur bei geladenem Eintrag und nur ein verwaistes; gestellt
+    ist eine Entitaet dieses Eintrags am Geraet, deren Zustand nicht von HA wiederhergestellt ist (restored: HA schreibt ihn fuer einen
+    Eintrag der Registry, den keine Integration stellt)."""
+    if getattr(getattr(entry, "state", None), "value", None) != GELADEN:
+        return False
+    gestellt = False
+    for eintrag in er.async_entries_for_device(er.async_get(hass), geraet.id):
+        if eintrag.config_entry_id != entry.entry_id:
+            continue
+        zustand = hass.states.get(eintrag.entity_id)
+        if zustand is not None and not zustand.attributes.get("restored"):
+            gestellt = True
+            break
+    return verwaist(entry, geraet, gestellt)

@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.20.1";
+export const VERSION = "0.20.2";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -647,6 +647,15 @@ export function autoQuellen(hass, tafel) {
 export function teileSeit(hass) {
   const a = teileliste(hass);
   return a && typeof a.seit === "string" ? ms(a.seit) : null;
+}
+
+// Seit 0.20.2 (FOXhome Stufe 4e, dritter Teil, 16.12.2026): die Dose eines Geraets aus der Teileliste (geraete: Schluessel -> Dose, die
+// FOXdev heute schaltet; nur Texte, ohne Rand). Ein Geraet, das im Dialog auf eine andere Dose umzog, behaelt seinen Schluessel (bis dahin
+// war der Schluessel die Dose); ohne Antwort, ohne Angabe oder bei Unsinn der Schluessel selbst, wie bisher.
+export function geraetDose(hass, kennung) {
+  const a = teileliste(hass), g = a && a.geraete;
+  const d = g && typeof g[kennung] === "string" ? g[kennung].trim() : "";
+  return d || kennung;
 }
 
 // Der Sensor des Lesesystems: aus der Konfiguration (status), sonst FOXhomes, auch umbenannt.
@@ -5679,6 +5688,19 @@ export function merkzettelKm(m) {
   return a !== null && b !== null && a >= 0 && b >= a ? b - a : null;
 }
 
+// Seit 0.20.2 (16.12.2026, Betreiber: „Ja kann auf eu werte gestellt werden“) rechnet FOXhome die Strecke einer Fahrt am EU-Wert: Tracker-km
+// mal dem Faktor, den es aus den EU-Werten im Stand lernt (Attribut km_faktor an FOXcar Fahrt; kern/fahrtenbuch.km_faktor, 0,9 bis 1,2).
+// Die wartende Fahrt zeigt ihre Strecke ebenso, damit die Zahl nicht springt, wenn sie ins Fahrtenbuch kommt. Nur eine Zahl in den
+// Grenzen gilt (wie im Kern); sonst, und solange FOXhome noch keinen Faktor kennt, die km des Trackers wie bisher.
+export const KM_FAKTOR_GRENZEN = [0.9, 1.2];
+export function kmFaktor(x) {
+  return Number.isFinite(x) && x >= KM_FAKTOR_GRENZEN[0] && x <= KM_FAKTOR_GRENZEN[1] ? x : null;
+}
+export function merkzettelKmEu(m, faktor) {
+  const km = merkzettelKm(m), f = kmFaktor(faktor);
+  return km === null || f === null ? km : km * f;
+}
+
 // Der Verbrauch der letzten 30 Tage (Wallbox-Chat, 03.11.): Summe kWh durch Summe km mal 100, nicht das Mittel der Einzelwerte,
 // damit Kurzstrecken nicht so viel zaehlen wie lange Fahrten; nur Fahrten mit km > 0 und kWh > 0, in beiden Summen. Je Fahrt liegt
 // der Wert grob daneben (ganze km, der Ladestand springt bis 0,2 Punkte, Tibber schneidet ab: bei 5 km bis 40 %, bei 40 km 5 %),
@@ -7092,7 +7114,7 @@ class FoxhomeCarCard extends mitFeldern(FoxhomeKarte) {
     const drin = alle.filter((x) => x.beginn >= t0 && x.beginn < t1).reverse();
     const fahrten = drin.filter(istFahrt), stand = drin.filter(istStandzeit);
     return { v, vorher, alle, punkte, vollstaendig, fahrten, stand, sum: verbrauch30(fahrten), lf: f.versatz === 0 ? merkzettel(fa.laufend) : null,
-      wt: f.versatz === 0 ? merkzettel(fa.wartet) : null };
+      wt: f.versatz === 0 ? merkzettel(fa.wartet) : null, faktor: kmFaktor(fa.km_faktor) };
   }
 
   // Der Verbrauch ab Wallbox im Zeitraum (Abschnitt VERBRAUCH AB WALLBOX), fuer Fahrtenbuch und Kosten: zustand "wert" (dazu wert, grob,
@@ -7233,7 +7255,7 @@ class FoxhomeCarCard extends mitFeldern(FoxhomeKarte) {
     const wand = Boolean(wandHaelfte(this._config)), max = wand ? 6 : 16;
     const zeilen = [];
     if (fb.lf) zeilen.push({ art: "live", html: `<div class="fahrt an live" data-fahrt="laeuft"><div><b>${schutz(`läuft seit ${zeit(ms(fb.lf.b))}`)}</b><small>${schutz(`ab ${fb.lf.o0 || STRICH}`)}</small></div><span><b>…</b></span></div>` });
-    const wtKm = fb.wt ? merkzettelKm(fb.wt) : null;
+    const wtKm = fb.wt ? merkzettelKmEu(fb.wt, fb.faktor) : null;
     if (fb.wt) zeilen.push({ art: "live", html: `<div class="fahrt live" data-fahrt="wartet"><div><b>${schutz(`${tagText(zone, ms(fb.wt.b), uhr.datum)} ${zeit(ms(fb.wt.b))}${ms(fb.wt.e) !== null ? `–${zeit(ms(fb.wt.e))}` : ""}`)}</b><small>${schutz(strecke(fb.wt.o0, fb.wt.o1))}</small></div>
       <span><b>${wtKm === null ? "? km" : schutz(`${komma(wtKm, 1)} km`)}</b><small>${wtKm === null ? "km folgt" : "Ladestand folgt"}</small></span></div>` });
     const gruppen = new Map();
@@ -7779,7 +7801,8 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
 
   // Verbrauch heute je Geraet (seit 0.9.1, 02.11.): der Zaehler, den HAs Energie-Dashboard fuer die Dose
   // des Geraets fuehrt (device_consumption; dieselbe Dose wie device_key von FOXplugs, erkannt am Geraet in HAs Verzeichnis), seine
-  // Aenderung seit Mitternacht aus der Langzeitstatistik, in vollen Stunden. Gezaehlt wird, gerechnet nicht.
+  // Aenderung seit Mitternacht aus der Langzeitstatistik, in vollen Stunden. Gezaehlt wird, gerechnet nicht. Seit 0.20.2 die Dose aus
+  // FOXhomes Teileliste (geraetDose): nach einem Umzug im Dialog die neue, nicht mehr der Schluessel des Geraets.
   _verbrauchKachel(liste, uhr) {
     const prefs = this._verlauf("energie_prefs", { type: "energy/get_prefs" });
     const geraete = (this._hass && this._hass.entities) || {};
@@ -7789,7 +7812,7 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
       const e = dose && dose.device_id ? eintraege.find((x) => x && geraete[x.stat_consumption] && geraete[x.stat_consumption].device_id === dose.device_id) : null;
       return e ? e.stat_consumption : null;
     };
-    const paare = liste.map((g) => [g, zaehlerVon(g.kennung)]);
+    const paare = liste.map((g) => [g, zaehlerVon(geraetDose(this._hass, g.kennung))]);
     const ids = paare.map(([, z]) => z).filter(Boolean);
     const beginn = mitternacht(this._zone, uhr.datum);
     const v = ids.length ? this._verlauf(`geraete_heute:${ids.join(",")}`, { type: "recorder/statistics_during_period", start_time: beginn.toISOString(),
@@ -8203,7 +8226,7 @@ export function rolllaedenText(liste) {
 // rueckfrage_ms (seit 0.18.38): so lange steht die Rueckfrage zum Hard-Reset eines Rechners, dann schliesst sie ohne Befehl; seit 0.18.74
 // ebenso die Rueckfrage beim Loeschen eines Programms.
 export const POPUP_ZEITEN = { sperre_ms: 600, tippstelle_ms: 3000, frage_ms: 60000, hinweis_ms: 90000, soll_ms: 1000, halten_ms: 1000, ruhe_ms: 200,
-  feldhinweis_ms: 3000, rueckfrage_ms: 15000 };
+  feldhinweis_ms: 3000, rueckfrage_ms: 15000, hand_ms: 10000 };
 const POPUPS = ["foxhome-geraet-popup", "foxhome-haus-popup", "foxhome-auto-popup", "foxhome-kalender-popup", "foxhome-pflege-popup"];
 // = SONNE_MORGEN_ABEND_STUNDE in ha_foxplugs.py: ab dieser Stunde meint sonne_morgen den naechsten Tag.
 const SONNE_MORGEN_ABEND_STUNDE = 16;
@@ -10590,10 +10613,19 @@ class FoxhomeAutoPopup extends mitHalten(FoxhomePopup) {
   _haltEnde(h) {
     this._halt = null;
     this._haltRaeumen(h);
+    // Seit 0.20.2 der Ladestand von Hand (hand:<Prozent>, _handSetzen); alles andere wie am Feld.
+    if (String(h.schloss).startsWith("hand:")) {
+      this._handSetzen(h);
+      return;
+    }
     this._karte._autoGehalten(h, (domain, dienst, daten) => this._rufen(domain, dienst, daten, { merken: daten.entity_id }), (t) => this._hinweisSetzen(t));
   }
 
   _zuKurz(h) {
+    if (String(h.schloss).startsWith("hand:")) {
+      this._hinweisSetzen("Ladestand setzen: gedrückt halten, bis der Knopf voll ist.");
+      return;
+    }
     const t = this._karte._autoTippText(h.schloss, h.befehl, "der Knopf");
     if (t) this._hinweisSetzen(t.text);
     else super._zuKurz(h);
@@ -10679,8 +10711,65 @@ class FoxhomeAutoPopup extends mitHalten(FoxhomePopup) {
       <span class="pwort"><b>${schutz(q.wert === null ? STRICH : `${komma(q.wert, 1)} %`)}</b>${q.km !== null ? ` ${schutz(`${Math.round(q.km)} km`)}` : ""}</span></div>`).join("");
     const gross = ls.soc === null ? STRICH : `${ls.geschaetzt ? "≈" : ""}${ladestandZahl(ls.soc)} %${ls.km !== null && ls.km !== undefined ? ` · ${Math.round(ls.km)} km` : ""}`;
     const anzeige = quellen.some((q) => q.art === "appskala") ? '<div class="phinweis leise">Die Schätzung rechnet auf der Skala des Displays, wie Tibber. Die App im Auto zeigt bei kaltem Akku einige Punkte weniger: Auf ihrer Skala ist es die Schätzung minus den Versatz, neu gemessen bei jedem frischen Paar aus Tibber und App.</div>' : "";
-    const inhalt = `<div class="pliste zeilen">${zeilen}</div>${im === "schaetzung" ? `<div class="phinweis leise">Die Schätzung nimmt den letzten echten Wert und rechnet mit den kWh der Wallbox weiter, bis wieder ein echter Wert kommt.</div>` : ""}${anzeige}`;
+    const inhalt = `<div class="pliste zeilen">${zeilen}</div>${im === "schaetzung" ? `<div class="phinweis leise">Die Schätzung nimmt den letzten echten Wert und rechnet mit den kWh der Wallbox weiter, bis wieder ein echter Wert kommt.</div>` : ""}${anzeige}${this._handHtml(ls)}`;
     return { teil: "car", name: "Ladestand", unter: gross, label: "Ladestand", symbol: "akku", chip: ls.geschaetzt ? { klasse: "an", wort: "geschätzt" } : null, inhalt, breit: false };
+  }
+
+  // Seit 0.20.2 (16.12.2026, Betreiber: „Ja bitte einbauen“) unten im Fenster Ladestand: den Ladestand von Hand setzen, nur wenn HA FOXhomes
+  // Dienst foxhome.ladestand_setzen kennt (FOXhome meldet ihn nur mit dem Auto an; Prozent auf der Skala des Displays, wie die Schätzung
+  // rechnet). − und + gehen einen Punkt weiter, vom Wunsch aus, sonst vom Ladestand im Bild (ladestandZahl); ohne ihn beginnt der erste Tipp
+  // bei 50. Gesetzt wird nur durch Halten von „Setzen“: genau ein Aufruf mit dem Wert, der dabei zu sehen war (er steht im Knopf,
+  // data-wert="hand:61"; ändert er sich unter dem Finger, bricht das Halten ab, _haltPruefen). Nach dem Setzen steht der Wert, bis der
+  // Ladestand im Bild ihn zeigt, höchstens POPUP_ZEITEN.hand_ms; eine Ablehnung lässt den Wunsch stehen, der Grund steht im Hinweis.
+  _handDienst() {
+    const d = this._hass && this._hass.services;
+    return Boolean(d && d.foxhome && d.foxhome.ladestand_setzen);
+  }
+
+  _handWert(ls) {
+    const w = this._handWunsch, zahl = ls && ls.soc !== null && ls.soc !== undefined ? ladestandZahl(ls.soc) : null;
+    if (w && w.gesendet && (zahl === w.v || Date.now() > w.bis)) this._handWunsch = null;
+    return this._handWunsch ? this._handWunsch.v : zahl;
+  }
+
+  _handHtml(ls) {
+    if (!this._handDienst()) return "";
+    const v = this._handWert(ls), wunsch = Boolean(this._handWunsch);
+    const h = this._halt && String(this._halt.schloss).startsWith("hand:") ? this._halt : null;
+    const setzen = v === null ? `<span class="pknopf still" aria-disabled="true">${ic("akku")}Setzen</span>`
+      : `<button type="button" class="pknopf halten${h ? " haelt" : ""}${h && h.voll ? " voll" : ""}${this._sendet === "hand" ? " sendet" : ""}" data-halten="press" data-wert="hand:${v}"
+          style="--halten:${POPUP_ZEITEN.halten_ms}ms" aria-label="${schutz(`Ladestand auf ${v} % setzen: gedrückt halten`)}">${ic("akku")}Setzen</button>`;
+    return `<div class="pliste" data-hand><div class="psoll${wunsch ? " wunsch" : ""}" data-soll="hand"><span>Von Hand</span>
+        <button type="button" class="pknopf zweit rund" data-aktion="hand" data-wert="-1" aria-label="ein Punkt weniger"${v !== null && v <= 0 ? " disabled" : ""}>−</button>
+        <b>${v === null ? STRICH : schutz(`${v} %`)}</b>
+        <button type="button" class="pknopf zweit rund" data-aktion="hand" data-wert="1" aria-label="ein Punkt mehr"${v !== null && v >= 100 ? " disabled" : ""}>+</button></div>
+      <div class="preihe">${setzen}</div></div>
+      <div class="phinweis leise" data-hand-hinweis>Zeigt das Display im Auto etwas anderes, stell hier seinen Wert ein und halte „Setzen“, bis der Knopf voll ist. FOXhome rechnet dann von dort weiter.</div>`;
+  }
+
+  _handSchritt(wert) {
+    const r = Number(wert);
+    if (!this._handDienst() || ![1, -1].includes(r)) return;
+    const k = this._karte, { ls } = k._ladestandQuellen(k._lesestand().w, k._fox());
+    const von = this._handWert(ls);
+    const neu = von === null ? 50 : Math.min(100, Math.max(0, von + r));
+    if (neu === von) return;
+    this._handWunsch = { v: neu, gesendet: false, bis: 0 };
+    this._zeichnen();
+  }
+
+  async _handSetzen(h) {
+    const v = Number(String(h.schloss).slice(5));
+    if (h.befehl !== "press" || !Number.isInteger(v) || v < 0 || v > 100) return;
+    if (!this._handDienst()) {
+      this._hinweisSetzen("Ladestand setzen: FOXhome bietet das gerade nicht an – nicht gesendet");
+      return;
+    }
+    const r = await this._rufen("foxhome", "ladestand_setzen", { prozent: v }, { merken: "hand" });
+    if (!r.ok) return;
+    this._handWunsch = { v, gesendet: true, bis: Date.now() + POPUP_ZEITEN.hand_ms };
+    this._uhr("hand", POPUP_ZEITEN.hand_ms + 20, () => this._zeichnen());
+    this._hinweisSetzen(`Ladestand auf ${v} % gesetzt`);
   }
 
   // Das Fenster Wallbox (seit 0.12.0, 03.11.: was die Wallbox heute gemacht hat): was die Box
@@ -10818,6 +10907,7 @@ class FoxhomeAutoPopup extends mitHalten(FoxhomePopup) {
     if (aktion === "lp-modus") return this._lpAktion(wert);
     if (aktion === "karte-ha") return this._karteHa();
     if (aktion === "waechter") return this._waechterAn(wert);
+    if (aktion === "hand") return this._handSchritt(wert);
     if (aktion === "leistung") this._schritt(Number(wert));
     else if (aktion === "ziel") this._zielSchritt(wert);
   }

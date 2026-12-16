@@ -526,3 +526,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if fehler:
         _LOGGER.warning("FOXhome entfernt: %d Dateien der Ablage nicht weggeraeumt (%s)", len(fehler), ", ".join(fehler))
     _LOGGER.info("FOXhome entfernt: Ablage weggeraeumt (%d Speicher, %d Dateien)", len(aufraeumen.SPEICHER), len(weg))
+
+
+async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device_entry) -> bool:
+    """16.12.2026: HA fragt, ehe es ein Geraet von FOXhome loescht (Knopf "Loeschen" am Geraet). Nur ein verwaistes, nur bei geladenem
+    Eintrag (teile.loeschbar)."""
+    return teile.loeschbar(hass, entry, device_entry)

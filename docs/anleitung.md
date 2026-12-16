@@ -53,7 +53,8 @@ Gibt es Speicher, braucht es die Netzleistung. Nach dem Speichern lädt FOXhome 
 ## 5. Die Teile
 
 Am Eintrag FOXhome stehen die Knöpfe, mit denen man Teile hinzufügt. Ändern geht am Teil mit „Neu konfigurieren“, entfernen mit Home
-Assistants eigenem Entfernen.
+Assistants eigenem Entfernen. Ein Gerät von FOXhome, zu dem kein Teil mehr gehört, lässt sich auf seiner Geräteseite löschen; solange es
+zu einem Teil gehört, lehnt FOXhome das ab.
 
 - **Speicher hinzufügen** (höchstens vier): Name und Ladestand sind Pflicht, der Rest ist frei. Bei Kapazität, Boden, Obergrenze und
   Nennleistung geht statt einer Entität auch eine Zahl; ohne Boden gelten 10 %, ohne Obergrenze 100 %. Der Ladestand kennzeichnet den
@@ -70,9 +71,9 @@ Assistants eigenem Entfernen.
   zusammen, am Heimatort mit den Wetterdaten von Open-Meteo; ohne Fläche bleibt sie aus und ihre Sensoren sind nicht verfügbar. Nach
   einer Änderung beginnt das Lernen der Prognose von vorn.
 - **Gerät hinzufügen** (je Haushaltsgerät): Name, Klasse (Waschmaschine, Trockner oder Spülmaschine), die Steckdose und ihr
-  Leistungsmesser. Die Klasse bestimmt, wann FOXdev das Gerät startet und woran es das Ende erkennt. Die Steckdose lässt sich später
-  nicht ändern, weil FOXdev nach ihr lernt; für eine andere das Gerät entfernen und neu hinzufügen. Daraus entsteht das Gerät
-  „FOXdev <Name>“.
+  Leistungsmesser. Die Klasse bestimmt, wann FOXdev das Gerät startet und woran es das Ende erkennt. Zieht die Maschine an eine andere
+  Steckdose um, ändert man Steckdose und Leistungsmesser mit „Neu konfigurieren“; was FOXdev über das Gerät gelernt hat, bleibt beim
+  Gerät. Daraus entsteht das Gerät „FOXdev <Name>“.
 
 ## 6. FOXdev einschalten
 

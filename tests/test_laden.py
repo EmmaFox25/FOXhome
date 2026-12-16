@@ -8,7 +8,7 @@ Pruefung ohne jinja2 laeuft.
 
 Teil B: die Ablaeufe ueber die Zeit, die ein einzelner Lauf nicht zeigt: Ausloeser und ihre Filter (from/to), "30 s offen" und "2 min
 Fahrzeug pausiert", die Startzeit als Zeit-Ausloeser, der Takt (nur beim Sprung auf wahr), Laeufe, die der Ladeplan selbst ausloest
-(Lademodus), die Warteschlange der Vorklimatisierung nach dem Start von HA, Stopp, Helfer im Schatten, eine Wahl in FOXcar. Die
+(Lademodus), die Warteschlange der Vorklimatisierung nach dem Start von HA, Stopp, eine Wahl in FOXcar. Die
 Erwartungen sind von Hand aus dem Wortlaut gerechnet.
 
 Namen beginnen mit "LS" (Laden steuern). Aufruf:  /opt/homebrew/bin/python3.14 -I -B tests/test_laden.py
@@ -20,6 +20,7 @@ import gzip
 import json
 import os
 import sys
+from dataclasses import replace
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -192,9 +193,11 @@ class Sim:
         self.bis(t)
         self._schritt(t, L.Ereignis("aktion", wert=wert))
 
-    def helfer(self, t, name, wert):
+    def stelle(self, t, **felder):
+        """Die Vorgeschichte eines Falls: Felder des Zustands von Hand gestellt (bis 16.12.2026 ueber das Ereignis "helfer" des Kerns,
+        das seit Stufe 5c2b niemand mehr schickte; fuer die Frage war es dasselbe)."""
         self.bis(t)
-        self._schritt(t, L.Ereignis("helfer", name, wert=wert))
+        self.z = replace(self.z, **felder)
 
     def von(self, ab=0, quelle=None):
         return [(a.quelle, a.art, a.ziel, a.inhalt) for a in self.aufrufe[ab:] if quelle is None or a.quelle == quelle]
@@ -287,7 +290,7 @@ check("LS nach der Frage keine zweite beim naechsten 'Bereit' (Startet -> Bereit
 #     abgesteckt; die Box meldet Ein- und Abstecken seitdem sofort (kern/box.py), dazwischen stand 13 s "Angesteckt".
 t0 = T(8, 10, 22, 20)
 s = angesteckt_lage(t0, modus="abfahrt", status="Angesteckt", schalter="unavailable")
-s.helfer(t0 - 300, "ladefrage", "on")
+s.stelle(t0 - 300, ladefrage="on")
 n = len(s.aufrufe)
 s.setze(t0, "status", "Frei")
 s.setze(t0 + 4, "status", "Angesteckt")
@@ -298,7 +301,7 @@ check("LS 4 s umgesteckt (08.12. 10:22): erst abgesteckt (Lademodus offen, Frage
 
 t0 = T(8, 12, 0)
 s = angesteckt_lage(t0, modus="abfahrt", status="Angesteckt", schalter="unavailable")
-s.helfer(t0 - 300, "ladefrage", "on")
+s.stelle(t0 - 300, ladefrage="on")
 n = len(s.aufrufe)
 s.setze(t0, "status", "Nicht verfuegbar")
 s.setze(t0 + 25, "status", "Angesteckt")
@@ -509,15 +512,10 @@ n = len(s.aufrufe)
 s.setze(t0 + 2000, "schalter", "off")
 check("LS ein Aussetzer ueber 30 min: die Wahl darin wird nicht nachgeholt", s.von(n) == [], str(s.von(n)))
 
-# 10. Schatten: Helfer, die HA schreibt, uebernimmt der Kern ohne Ausloeser; Stopp: niemand hoert
+# 10. Stopp: niemand hoert. Bis 16.12.2026 stand davor "Helfer von HA" (das Ereignis "helfer" des Kerns: im Schatten schrieb HA, der
+#     Kern folgte ohne Ausloeser); seit Stufe 5c2b schickte es niemand mehr, es ist weg.
 s = angesteckt_lage(T(2, 21, 0))
 n = len(s.aufrufe)
-s.helfer(T(2, 21, 0), "lademodus", "sofort")
-s.helfer(T(2, 21, 0), "vk_merker", "hand")
-s.helfer(T(2, 21, 0), "leistung_vorher", "3680.0")
-check("LS Helfer von HA: Lademodus, Merker und Leistung vorher uebernommen, kein Lauf, kein Aufruf",
-      s.von(n) == [] and s.z.lademodus == "sofort" and not s.z.lademodus_hand and s.z.vk_merker == "hand" and s.z.vk_status == "von_hand"
-      and s.z.leistung_vorher == 3680.0, str(s.von(n)))
 s.stopp(T(2, 21, 1))
 s.setze(T(2, 21, 2), "status", "Frei")
 s.aktion(T(2, 21, 3), "SOFORT")

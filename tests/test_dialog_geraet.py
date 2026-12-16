@@ -2,7 +2,7 @@
 
 Bis dahin fuehrte FOXdev seine Geraeteliste selbst (Dienst set_foxplugs), und die Untereintraege der Geraete folgten ihr (4c). Seit 4d,
 zweitem Teil, ist es umgekehrt: der Betreiber legt ein Geraet in HA bei FOXhome an ("Geraet hinzufuegen"), aendert es dort (Name,
-Klasse, Leistungsmesser; die Dose bleibt) oder entfernt es (HAs eigenes Loeschen eines Untereintrags). FOXdevs Liste folgt der
+Klasse, Leistungsmesser, seit Stufe 4e auch die Dose) oder entfernt es (HAs eigenes Loeschen eines Untereintrags). FOXdevs Liste folgt der
 Einrichtung, set_foxplugs nimmt keine Liste mehr an. Die Migration 1.2 -> 1.3 gleicht die Untereintraege ein letztes Mal mit FOXdevs
 gespeicherter Liste ab, auch im Weglassen. Was nur HA selbst zeigen kann (der Untereintrags-Dialog mit HAs Flow-Manager, das Neuladen,
 das Entfernen samt Geraet und Entitaeten, die Migration mit HAs Speicher), prueft werkzeuge/geraete_dialog_ha.py in HA.
@@ -10,22 +10,42 @@ das Entfernen samt Geraet und Entitaeten, die Migration mit HAs Speicher), pruef
   DG01  geraet_pruefen: jede Fehlerart je Feld; der Name gilt ohne Rand und ohne Gross-/Kleinschreibung; nur Geraete zaehlen; eine
         gute Eingabe gibt keinen Fehler
   DG02  geraet_teil: Kennung aus der Dose, Titel ohne Rand, genau die drei Daten
-  DG03  liste_aus_geraeten: Reihenfolge der Einrichtung, was FOXdev je Dose sonst fuehrt, bleibt; ohne Geraet faellt ein Eintrag weg;
-        doppelte oder fehlende Dose, andere Teile und eine unlesbare Liste
+  DG03  liste_aus_geraeten: Reihenfolge der Einrichtung, was FOXdev je Geraet sonst fuehrt, bleibt, dazu der Schluessel (device_key);
+        ohne Geraet faellt ein Eintrag weg; doppelte oder fehlende Dose, andere Teile und eine unlesbare Liste
   DG04  Versionen: traegt_geraete erst ab 1.3 (Hauptversion 1), ist_1_2 auch bei 1.3; geraete_der_einrichtung nur die Geraete
   DG05  nach_1_3: dazu, aendern, entfernen (nur Geraete, die die Liste nicht nennt); ohne gespeicherte Liste bleibt alles
   DG06  der Dialog anlegen: das Formular (Felder in dieser Reihenfolge, die Klassen als Auswahl mit Uebersetzung, die Domaenen), Fehler
         mit der Eingabe als Vorschlag, das Anlegen mit Titel, Daten und Kennung; ein Eintrag 1.2 bricht mit nicht_bereit ab
-  DG07  der Dialog aendern: das Formular ohne Dose, vorgeschlagen das Gespeicherte, die Dose als Platzhalter; der Name eines anderen
-        Geraets ist ein Fehler, der eigene nicht; das Aendern behaelt die Dose und fremde Daten; 1.2 bricht ab
+  DG07  der Dialog aendern: das Formular mit Dose (seit Stufe 4e), vorgeschlagen das Gespeicherte, ohne Platzhalter; der Name eines
+        anderen Geraets ist ein Fehler, der eigene nicht; das Aendern behaelt fremde Daten; 1.2 bricht ab
   DG08  der Einrichtungsdialog: Version 1.3, die Art "geraet" mit dem Dialog (unabhaengig vom Eintrag)
-  DG09  Texte deutsch und englisch: die Schritte mit genau den Feldern und Hilfen, jeder Fehler, der Abbruch, der Platzhalter, die
+  DG09  Texte deutsch und englisch: die Schritte mit genau den Feldern und Hilfen, jeder Fehler, der Abbruch, kein Platzhalter, die
         Klassen der Auswahl
   DG10  die Einrichtung mit einem Eintrag 1.3: FOXdevs Liste folgt den Untereintraegen (Reihenfolge, was je Dose sonst gespeichert ist,
         bleibt, ein Geraet ohne Untereintrag faellt weg), die Freigaben gelten genau diesen Dosen; ein FOXdev, der nicht bereit ist,
         laesst seine Liste; set_foxplugs weist eine Liste ab und nimmt andere Optionen an. Mit einem Eintrag 1.2 bleibt es wie bisher.
   DG11  die Migration in async_migrate_entry: 1.2 -> 1.3 mit FOXdevs gespeicherter Liste; unlesbarer Speicher: bleibt 1.2; 1.3 bleibt;
         Hauptversion 2 nicht
+
+Seit Stufe 4e, drittem Teil (16.12.2026, Ablage je Geraet), ordnet FOXdev seine Ablage nach dem festen Schluessel des Geraets (in der
+Kennung seines Teils; bei jedem bisherigen Geraet die Dose, an der es angelegt wurde), und die Dose laesst sich im Dialog aendern:
+
+  DG12  geraet_schluessel aus der Kennung (ohne sie die Dose), geraet_schluessel_neu (die Dose, sonst geraet_<n>), listen_schluessel
+        liest den Schluessel eines Eintrags der Liste wie der Kern (_parse_foxplugs_devices und device_key_for)
+  DG13  der Kern: der Parser traegt device_key (auch im liegengelassenen Geraet), device_key_for nimmt ihn, geschaltet wird die Dose;
+        die Zeilen eines umgezogenen Geraets sind keine Waisen
+  DG14  liste_aus_geraeten nach einem Umzug: was FOXdev je Geraet fuehrt, bleibt, die Dose ist neu; ein neues Geraet an der frei
+        gewordenen Dose faengt leer an; ein zweiter Lauf aendert nichts (genau einmal); ein Schluessel zweimal zaehlt einmal; die Liste
+        gibt dieselben Teile zurueck
+  DG15  die Freigaben eines umgezogenen Geraets: geschaltet wird die neue Dose, die Meldung und der Befehlsdienst nennen den Schluessel
+  DG16  teile und migration nach einem Umzug: der Untereintrag zum Schluessel (nicht zur Dose von heute); das Umhaengen sucht das alte
+        Geraet unter dem Schluessel
+  DG17  der Dialog: eine andere Dose beim Aendern (vergeben ist ein Fehler am Feld; die Kennung bleibt), ein neues Geraet an einer Dose,
+        von der ein anderes wegzog (Kennung geraet_geraet_1, kein already_configured)
+  DG18  die Einrichtung mit einem umgezogenen Geraet: FOXdevs Liste (was je Geraet gespeichert ist, bleibt, die Dose ist neu, der
+        Schluessel steht dabei), die Freigaben, die Zyklusdauer mit unique_id und entity_id von vorher, die Dose zum Schluessel fuer die
+        Meldungen; ein zweiter Abgleich aendert nichts, ein weiterer Umzug ist eine Aenderung (nicht weg und dazu)
+  DG19  die Dienste schreiben ins Geraet mit dem Schluessel, nicht in das mit der Dose (Zyklusdauer, Feld, Voreinstellungen)
 
     /opt/homebrew/bin/python3.14 -I -B tests/test_dialog_geraet.py
 """
@@ -141,17 +161,17 @@ LISTE = [
 ]
 GERAETE = [teil(B_, "Trockner", "dryer"), teil(A_, "Waschmaschine"), teil(C_, "Neu", "dishwasher"), teil(A_, "Doppelt"),
            E.Teil(E.GERAET, "geraet_", "Ohne Dose", {}), E.Teil(E.AUTO, "auto", "Auto", {E.GERAET_DOSE: "switch.dose_z"})]
-ERWARTET = [
-    {"name": "Trockner", "switch_entity_id": B_, "power_entity_id": "sensor.dose_b_leistung", "profile": "dryer"},
+ERWARTET = [  # seit Stufe 4e mit dem Schluessel des Geraets (device_key; hier die Dose, an der es angelegt wurde)
+    {"name": "Trockner", "switch_entity_id": B_, "power_entity_id": "sensor.dose_b_leistung", "profile": "dryer", "device_key": B_},
     {"name": "Waschmaschine", "switch_entity_id": A_, "power_entity_id": "sensor.dose_a_leistung", "profile": "washer",
-     "manual_duration_slots_override": 8, "nur_jetzt": True, "voreinstellungen": {"anlauf_minuten": 20.0}},
-    {"name": "Neu", "switch_entity_id": C_, "power_entity_id": "sensor.dose_c_leistung", "profile": "dishwasher"},
+     "manual_duration_slots_override": 8, "nur_jetzt": True, "voreinstellungen": {"anlauf_minuten": 20.0}, "device_key": A_},
+    {"name": "Neu", "switch_entity_id": C_, "power_entity_id": "sensor.dose_c_leistung", "profile": "dishwasher", "device_key": C_},
 ]
 vorher = json.dumps(LISTE)
 neu = E.liste_aus_geraeten(GERAETE, LISTE)
-check("DG03 liste_aus_geraeten: die Geraete in der Reihenfolge der Einrichtung mit Name, Dose, Leistungsmesser und Klasse aus dem Teil, "
-      "was FOXdev je Dose sonst fuehrt, bleibt; ohne Geraet faellt ein Eintrag weg; eine Dose zweimal, ein Geraet ohne Dose und andere "
-      "Teile zaehlen nicht; die bisherige Liste bleibt unberuehrt; ohne lesbare Liste nur die Teile",
+check("DG03 liste_aus_geraeten: die Geraete in der Reihenfolge der Einrichtung mit Name, Dose, Leistungsmesser und Klasse aus dem Teil "
+      "und ihrem Schluessel, was FOXdev je Geraet sonst fuehrt, bleibt; ohne Geraet faellt ein Eintrag weg; eine Dose zweimal, ein Geraet "
+      "ohne Dose und andere Teile zaehlen nicht; die bisherige Liste bleibt unberuehrt; ohne lesbare Liste nur die Teile",
       neu == ERWARTET and json.dumps(LISTE) == vorher and E.liste_aus_geraeten(GERAETE[:1], None) == ERWARTET[:1]
       and E.liste_aus_geraeten(GERAETE[:1], "[]") == ERWARTET[:1] and E.liste_aus_geraeten(GERAETE[:1], {"a": 1}) == ERWARTET[:1]
       and E.liste_aus_geraeten([], LISTE) == [], json.dumps(neu, ensure_ascii=False))
@@ -265,31 +285,34 @@ e6.subentries[sid_b].data = {**e6.subentries[sid_b].data, "fremd": 7}
 f7 = dialog(e6, "reconfigure", sid_b)
 leer7, _ = versuche(asyncio.run, f7.async_step_reconfigure())
 s7 = schema(leer7 or {})
-check("DG07 aendern, Formular: Schritt reconfigure mit Name, Klasse und Leistungsmesser (ohne Dose), vorgeschlagen das Gespeicherte, die "
-      "Dose als Platzhalter der Beschreibung",
-      (leer7 or {}).get("type") == "form" and leer7.get("step_id") == "reconfigure" and list(s7) == ["name", "klasse", "leistung"]
-      and leer7["data_schema"]["vorschlag"] == {"name": "Trockner", "klasse": "dryer", "leistung": "sensor.dose_b_leistung"}
-      and leer7.get("description_placeholders") == {"dose": B_} and not leer7.get("errors"), str(leer7))
-falsch7, _ = versuche(asyncio.run, f7.async_step_reconfigure({"name": "WASCHMASCHINE", "klasse": "dryer", "leistung": "switch.x"}))
-gut7, _ = versuche(asyncio.run, f7.async_step_reconfigure({"name": " trockner ", "klasse": "washer", "leistung": "sensor.neu"}))
+check("DG07 aendern, Formular: Schritt reconfigure mit Name, Klasse, Dose und Leistungsmesser (seit Stufe 4e auch die Dose), "
+      "vorgeschlagen das Gespeicherte, ohne Platzhalter der Beschreibung",
+      (leer7 or {}).get("type") == "form" and leer7.get("step_id") == "reconfigure" and list(s7) == ["name", "klasse", "dose", "leistung"]
+      and konfig(s7, "dose", "domain") == "switch" and konfig(s7, "leistung", "domain") == "sensor"
+      and leer7["data_schema"]["vorschlag"] == {"name": "Trockner", "klasse": "dryer", "dose": B_, "leistung": "sensor.dose_b_leistung"}
+      and not leer7.get("description_placeholders") and not leer7.get("errors"), str(leer7))
+falsch7, _ = versuche(asyncio.run, f7.async_step_reconfigure({"name": "WASCHMASCHINE", "klasse": "dryer", "dose": B_,
+                                                               "leistung": "switch.x"}))
+gut7, _ = versuche(asyncio.run, f7.async_step_reconfigure({"name": " trockner ", "klasse": "washer", "dose": B_, "leistung": "sensor.neu"}))
 geaendert7 = getattr(f7, "geaendert", {})
-check("DG07 aendern: der Name eines anderen Geraets und ein Leistungsmesser, der kein Sensor ist, sind Fehler (die Dose bleibt dabei); "
-      "der eigene Name in anderer Schreibung nicht; gespeichert werden Titel und Daten mit derselben Dose und den fremden Daten",
+check("DG07 aendern: der Name eines anderen Geraets und ein Leistungsmesser, der kein Sensor ist, sind Fehler; die eigene Dose und der "
+      "eigene Name in anderer Schreibung nicht; gespeichert werden Titel und Daten mit den fremden Daten, die Kennung bleibt",
       (falsch7 or {}).get("errors") == {"name": "name_vergeben", "leistung": "keine_leistung"}
-      and falsch7.get("description_placeholders") == {"dose": B_}
-      and falsch7["data_schema"]["vorschlag"] == {"name": "WASCHMASCHINE", "klasse": "dryer", "leistung": "switch.x"}
+      and not falsch7.get("description_placeholders")
+      and falsch7["data_schema"]["vorschlag"] == {"name": "WASCHMASCHINE", "klasse": "dryer", "dose": B_, "leistung": "switch.x"}
       and gut7 == {"type": "abort", "reason": "reconfigure_successful"} and geaendert7.get("eintrag") is e6
       and geaendert7.get("untereintrag") is e6.subentries[sid_b] and geaendert7.get("title") == "trockner"
-      and geaendert7.get("data") == {E.GERAET_DOSE: B_, E.GERAET_LEISTUNG: "sensor.neu", E.GERAET_KLASSE: "washer", "fremd": 7},
+      and geaendert7.get("data") == {E.GERAET_DOSE: B_, E.GERAET_LEISTUNG: "sensor.neu", E.GERAET_KLASSE: "washer", "fremd": 7}
+      and "unique_id" not in geaendert7 and e6.subentries[sid_b].unique_id == "geraet_" + B_,
       f"{falsch7} {gut7} {geaendert7}")
 e7b = eintrag(2, [teil(B_, "Trockner", "dryer")])
 ab7, _ = versuche(asyncio.run, dialog(e7b, "reconfigure", next(iter(e7b.subentries))).async_step_reconfigure())
 e7c = eintrag(3, [E.Teil(E.GERAET, "geraet_", "Ohne Dose", {})])
 ohne7, _ = versuche(asyncio.run, dialog(e7c, "reconfigure", next(iter(e7c.subentries))).async_step_reconfigure(
     {"name": "Ohne Dose", "klasse": "washer", "leistung": "sensor.y"}))
-check("DG07 aendern mit einem Eintrag 1.2: Abbruch nicht_bereit; ein Untereintrag ohne Dose: der Fehler der Dose gilt dem ganzen "
-      "Formular (base), gespeichert wird nichts",
-      ab7 == {"type": "abort", "reason": "nicht_bereit"} and (ohne7 or {}).get("errors") == {"base": "keine_dose"}, f"{ab7} {ohne7}")
+check("DG07 aendern mit einem Eintrag 1.2: Abbruch nicht_bereit; ohne Dose in der Eingabe: der Fehler steht an der Dose (seit Stufe 4e "
+      "ein Feld), gespeichert wird nichts",
+      ab7 == {"type": "abort", "reason": "nicht_bereit"} and (ohne7 or {}).get("errors") == {"dose": "keine_dose"}, f"{ab7} {ohne7}")
 
 typen8 = CF.FOXhomeConfigFlow.async_get_supported_subentry_types(e6) if hasattr(CF, "FOXhomeConfigFlow") else None
 klasse_flow = next((k for k in vars(CF).values() if isinstance(k, type) and hasattr(k, "async_get_supported_subentry_types")
@@ -319,16 +342,16 @@ for sprache in ("de", "en"):
           and set(st["user"].get("data") or {}) == set(schema(leer6 or {})) == set(st["user"].get("data_description") or {})
           and set(st["reconfigure"].get("data") or {}) == set(s7) == set(st["reconfigure"].get("data_description") or {})
           and all(st[s].get("title") and st[s].get("description") for s in st)
-          and "{dose}" in st["reconfigure"]["description"] and "{" not in st["user"]["description"]
+          and "{" not in st["reconfigure"]["description"] and "{" not in st["user"]["description"]
           and set(g.get("error") or {}) == FEHLERARTEN and all((g.get("error") or {}).values())
           and set(g.get("abort") or {}) == {"nicht_bereit", "reconfigure_successful", "already_configured"}
           and all((g.get("abort") or {}).values())
           and set(((d.get("selector") or {}).get("klasse") or {}).get("options") or {}) == set(KLASSEN)
           and all(d["selector"]["klasse"]["options"].values()))
     texte9.append(ok)
-check("DG09 Texte deutsch und englisch: Art, Knopf zum Anlegen und Aendern, die zwei Schritte mit Titel, Beschreibung (aendern mit der "
-      "Dose als Platzhalter) und genau den Feldern samt Hilfen, jeder Fehler, den geraet_pruefen geben kann, die drei Abbrueche (auch "
-      "HAs already_configured, wenn eine Kennung schon da ist), die Klassen FOXdevs als Auswahl",
+check("DG09 Texte deutsch und englisch: Art, Knopf zum Anlegen und Aendern, die zwei Schritte mit Titel, Beschreibung (seit Stufe 4e "
+      "ohne Platzhalter: die Dose ist ein Feld) und genau den Feldern samt Hilfen, jeder Fehler, den geraet_pruefen geben kann, die drei "
+      "Abbrueche (auch HAs already_configured, wenn eine Kennung schon da ist), die Klassen FOXdevs als Auswahl",
       texte9 == [True, True] and gefunden == FEHLERARTEN, f"{texte9} {sorted(gefunden)}")
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -375,8 +398,9 @@ SPEICHER = {"optionen": {**GE.VOREINSTELLUNG, "foxplugs_devices": json.dumps(LIS
 ok10, fehler10, sys10 = einrichten(haushalt_eintrag(3, [teil(B_, "Trockner", "dryer"), teil(A_, "Waschmaschine")], "DG10_13"), "DG10_13",
                                    SPEICHER)
 eigen10 = getattr(sys10, "geraete_eigen", None)
-check("DG10 Eintrag 1.3 mit gespeicherter Liste: FOXdevs Liste folgt den Untereintraegen (ihre Reihenfolge, was je Dose sonst gespeichert "
-      "ist, bleibt, das Geraet ohne Untereintrag faellt weg); die Freigaben fuer 5a gelten genau diesen Dosen; vermerkt fuer die Dienste",
+check("DG10 Eintrag 1.3 mit gespeicherter Liste: FOXdevs Liste folgt den Untereintraegen (ihre Reihenfolge, was je Geraet sonst "
+      "gespeichert ist, bleibt, der Schluessel kommt dazu, das Geraet ohne Untereintrag faellt weg); die Freigaben fuer 5a gelten genau "
+      "diesen Dosen; vermerkt fuer die Dienste",
       ok10 is True and fehler10 is None and getattr(eigen10, "bereit", False) and liste_von(sys10) == ERWARTET[:2]
       and dosen_5a(sys10) == sorted([A_, B_]) and getattr(eigen10, "liste_aus_einrichtung", False)
       and getattr(getattr(eigen10, "umgebung", None), "liste_aus_einrichtung", False),
@@ -454,7 +478,203 @@ check("DG11 ist FOXdevs Speicher nicht lesbar, bleibt der Eintrag 1.2 und laedt 
       and [u.title for u in e11c.subentries.values()] == ["Trockner"] and ok11d is False and fehler11d is None,
       f"{ok11b} {fehler11b!r} {e11b.minor_version} {ok11c} {fehler11c!r} {ok11d} {fehler11d!r}")
 
-for eid in ("DG10_13", "DG10_13_neu", "DG10_12"):
+# ---------------------------------------------------------------------------------------------------------------------
+# DG12 bis DG19: Stufe 4e, dritter Teil (16.12.2026), Ablage je Geraet: der feste Schluessel, der Umzug auf eine andere Dose
+# ---------------------------------------------------------------------------------------------------------------------
+D_ = "switch.dose_d"
+
+
+def umgezogen(schluessel, dose, name, klasse="washer"):
+    """Ein Geraet, angelegt an der Dose `schluessel` (sie steckt in seiner Kennung), das jetzt an `dose` haengt."""
+    return E.Teil(E.GERAET, E.geraet_kennung(schluessel), name, dict(teil(dose, name, klasse).daten))
+
+
+schluessel12 = [E.geraet_schluessel("geraet_" + A_), E.geraet_schluessel("geraet_geraet_1", {E.GERAET_DOSE: B_}),
+                E.geraet_schluessel("geraet_", {E.GERAET_DOSE: B_}), E.geraet_schluessel(None, {E.GERAET_DOSE: B_}),
+                E.geraet_schluessel("auto", {E.GERAET_DOSE: B_}), E.geraet_schluessel("geraet_"),
+                E.geraet_schluessel(None, {E.GERAET_DOSE: ""})]
+weg_von_c = umgezogen(C_, D_, "Umgezogen")
+neu12 = [E.geraet_schluessel_neu(C_, ANDERE), E.geraet_schluessel_neu(C_, ANDERE + [weg_von_c]),
+         E.geraet_schluessel_neu(C_, [weg_von_c, E.Teil(E.GERAET, "geraet_geraet_1", "Eins", {E.GERAET_DOSE: A_})]),
+         E.geraet_schluessel_neu(C_, [E.Teil(E.AUTO, "geraet_" + C_, "Auto", {E.GERAET_DOSE: C_})]),
+         E.geraet_schluessel_neu(D_, [weg_von_c])]
+check("DG12 geraet_schluessel: aus der Kennung (geraet_ und der Schluessel), ohne Kennung dieser Form die Dose, ohne beides None; "
+      "geraet_schluessel_neu: die Dose, ausser ein anderes Geraet traegt sie als Schluessel (dann geraet_ und die kleinste freie Zahl); "
+      "andere Teile zaehlen nicht, die Dose eines anderen Geraets von heute auch nicht (die prueft geraet_pruefen)",
+      schluessel12 == [A_, "geraet_1", B_, B_, B_, None, None] and neu12 == [C_, "geraet_1", "geraet_2", C_, D_]
+      and E.geraet_kennung("geraet_1") == "geraet_geraet_1", f"{schluessel12} {neu12}")
+
+roh12 = [{"name": "a", "switch_entity_id": " " + A_ + " ", "power_entity_id": "sensor.a", "profile": "washer"},
+         {"name": "b", "switch_entity_id": B_, "power_entity_id": "sensor.b", "profile": "dryer", "device_key": " " + C_ + " "},
+         {"name": "c", "switch_entity_id": D_, "power_entity_id": "sensor.c", "profile": "washer", "device_key": ""},
+         {"name": "d", "switch_entity_id": "switch.dose_e", "power_entity_id": "sensor.d", "profile": "washer", "device_key": 5},
+         {"name": "e", "switch_entity_id": "switch.dose_f", "power_entity_id": "sensor.e", "profile": "fremd", "device_key": "geraet_1"}]
+liegen12 = []
+gelesen12 = KG._parse_foxplugs_devices(json.dumps(roh12), liegen12)
+aus_liste12 = [E.listen_schluessel(g) for g in roh12]
+aus_kern12 = [KG.device_key_for(g) for g in gelesen12 + liegen12]
+check("DG12 listen_schluessel liest den Schluessel eines Eintrags der gespeicherten Liste wie der Kern (_parse_foxplugs_devices und "
+      "device_key_for, auch fuer ein liegengelassenes Geraet): device_key ohne Rand, ohne ihn (leer, kein Text) die Dose ohne Rand",
+      aus_liste12 == aus_kern12 == [A_, C_, D_, "switch.dose_e", "geraet_1"]
+      and E.listen_schluessel("kein Eintrag") is None and E.listen_schluessel({"name": "x"}) is None, f"{aus_liste12} {aus_kern12}")
+
+umzug13 = KG._parse_foxplugs_devices(json.dumps([{"name": "W", "switch_entity_id": D_, "power_entity_id": "sensor.w", "profile": "washer",
+                                                   "device_key": A_}]))
+check("DG13 der Kern: der Parser traegt device_key (auch im liegengelassenen Geraet, ohne ihn keinen), device_key_for nimmt ihn, die "
+      "Dose bleibt, was geschaltet wird; die Zeilen eines umgezogenen Geraets (unter seinem Schluessel) sind keine Waisen, Zeilen unter "
+      "der neuen Dose schon",
+      len(umzug13) == 1 and umzug13[0].get("device_key") == A_ and umzug13[0]["switch_entity_id"] == D_
+      and KG.device_key_for(umzug13[0]) == A_ and KG.device_key_for({"switch_entity_id": D_}) == D_
+      and len(liegen12) == 1 and liegen12[0].get("device_key") == "geraet_1" and "device_key" not in gelesen12[0]
+      and sorted(KG.orphan_device_keys([A_, D_, "switch.weg"], umzug13)) == [D_, "switch.weg"], f"{umzug13} {liegen12}")
+
+neu_an_a = E.Teil(E.GERAET, E.geraet_kennung("geraet_1"), "Neu an A", dict(teil(A_, "x", "dishwasher").daten))
+geraete14 = [umgezogen(A_, D_, "Waschmaschine"), neu_an_a]
+ERWARTET14 = [
+    {"name": "Waschmaschine", "switch_entity_id": D_, "power_entity_id": "sensor.dose_d_leistung", "profile": "washer",
+     "manual_duration_slots_override": 8, "nur_jetzt": True, "voreinstellungen": {"anlauf_minuten": 20.0}, "device_key": A_},
+    {"name": "Neu an A", "switch_entity_id": A_, "power_entity_id": "sensor.dose_a_leistung", "profile": "dishwasher",
+     "device_key": "geraet_1"},
+]
+neu14 = E.liste_aus_geraeten(geraete14, [dict(LISTE[0])])
+zweimal14 = E.liste_aus_geraeten(geraete14, json.loads(json.dumps(neu14)))
+doppelt14 = E.liste_aus_geraeten([umgezogen(A_, D_, "Eins"), umgezogen(A_, C_, "Zwei")], [])
+dose14 = E.liste_aus_geraeten([umgezogen(A_, D_, "Eins"), umgezogen(B_, D_, "Zwei")], [])  # zwei Schluessel, eine Dose
+zurueck14 = [felder(t) for t in E.geraete_aus_liste(KG._parse_foxplugs_devices(json.dumps(neu14)))]
+check("DG14 liste_aus_geraeten nach einem Umzug: was FOXdev je Geraet fuehrt (Zyklusdauer von Hand, nur jetzt, Voreinstellungen), bleibt "
+      "beim Geraet an seiner neuen Dose, der Schluessel steht dabei; ein neues Geraet an der frei gewordenen Dose faengt leer an; ein "
+      "zweiter Lauf aendert nichts (eine bisherige Liste bekommt den Schluessel genau einmal); ein Schluessel zweimal zaehlt einmal, "
+      "eine Dose zweimal auch (mit zwei Schluesseln); "
+      "geraete_aus_liste gibt dieselben Teile zurueck (die Kennung aus dem Schluessel)",
+      neu14 == ERWARTET14 and zweimal14 == neu14 and [g["name"] for g in doppelt14] == ["Eins"] and [g["name"] for g in dose14] == ["Eins"]
+      and zurueck14 == [felder(t) for t in geraete14], f"{neu14} {doppelt14} {dose14} {zurueck14}")
+
+f15 = E.freigaben(E.mit_geraeten(E.Haushalt(), [umgezogen(A_, D_, "Waschmaschine")]))
+check("DG15 die Freigaben eines umgezogenen Geraets: geschaltet wird die neue Dose (die alte nicht), die Meldung 'liess sich nicht "
+      "starten' und FOXhomes Befehlsdienst nennen den Schluessel (wie der Kern sie mit device_key ruft)",
+      set(f15.nur_5a) == {("switch", "turn_on", D_), ("switch", "turn_off", D_),
+                          ("persistent_notification", "create", E.MELDUNG_STARTFEHLER + A_)}
+      and (*E.BEFEHLSDIENST, A_) in f15.nur_5b and (*E.BEFEHLSDIENST, D_) not in f15.nur_5b,
+      f"{sorted(f15.nur_5a)} {sorted(f15.nur_5b)}")
+
+
+class Register16:
+    """HAs Geraeteregister, so weit geraete_umhaengen es braucht (das Umhaengen selbst prueft werkzeuge/eintrag_ha.py in HA)."""
+
+    def __init__(self, geraete):
+        self.geraete = {g.id: g for g in geraete}
+        self.aenderungen = []
+
+    def async_get_device_by_identifier(self, kennung, config_entry_id):
+        return next((g for g in self.geraete.values() if kennung in g.identifiers and g.config_entry_id == config_entry_id), None)
+
+    def async_get(self, geraet_id):
+        return self.geraete.get(geraet_id)
+
+    def async_update_device(self, geraet_id, **aenderung):
+        self.aenderungen.append((geraet_id, aenderung))
+
+
+e16 = eintrag(3, [umgezogen(A_, D_, "Waschmaschine"), teil(B_, "Trockner", "dryer")], entry_id="DG16")
+sid16 = MIG.untereintrag(e16, kennung="geraet_" + A_)
+TE.geraete_merken(e16)
+teil16 = (TE.haushaltsgeraet_teil("DG16", A_), TE.haushaltsgeraet_teil("DG16", D_))
+reg16 = Register16([types.SimpleNamespace(id=g, config_entry_id="DG16", identifiers={TE.kennung("DG16", TE.haushaltsgeraet(d))})
+                    for g, d in (("alt_a", A_), ("alt_d", D_))])
+vorher16 = (MIG.er, MIG.dr)
+MIG.er = types.SimpleNamespace(async_get=lambda hass: None, async_entries_for_device=lambda *a, **k: [])
+MIG.dr = types.SimpleNamespace(async_get=lambda hass: reg16)
+try:
+    umgehaengt16, fehler16 = versuche(MIG.geraete_umhaengen, types.SimpleNamespace(), e16)
+finally:
+    MIG.er, MIG.dr = vorher16
+check("DG16 nach einem Umzug: teile kennt den Untereintrag zum Schluessel (nicht zur Dose von heute: die gibt den Teil der alten Art); "
+      "das Umhaengen sucht das Geraet der alten Kennung unter dem Schluessel und laesst das der neuen Dose",
+      sid16 is not None and teil16 == (TE.HAUSHALTSGERAET + sid16, TE.haushaltsgeraet(D_)) and fehler16 is None and umgehaengt16 == 1
+      and reg16.aenderungen == [("alt_a", {"new_config_subentry_id": sid16,
+                                           "new_identifiers": {TE.kennung("DG16", TE.HAUSHALTSGERAET + sid16)}})],
+      f"{teil16} {sid16} {umgehaengt16} {fehler16!r} {reg16.aenderungen}")
+
+e17 = eintrag(3, [umgezogen(A_, D_, "Waschmaschine"), teil(B_, "Trockner", "dryer")])
+neu17, _ = versuche(asyncio.run, dialog(e17).async_step_user({**GUT, "dose": A_, "leistung": "sensor.dose_a_leistung"}))
+besetzt17, _ = versuche(asyncio.run, dialog(e17).async_step_user({**GUT, "dose": D_}))
+sid17 = MIG.untereintrag(e17, kennung="geraet_" + B_)
+f17 = dialog(e17, "reconfigure", sid17)
+vergeben17, _ = versuche(asyncio.run, f17.async_step_reconfigure({"name": "Trockner", "klasse": "dryer", "dose": D_,
+                                                                  "leistung": "sensor.dose_b_leistung"}))
+vor17 = getattr(f17, "geaendert", None)
+umzug17, _ = versuche(asyncio.run, f17.async_step_reconfigure({"name": "Trockner", "klasse": "dryer", "dose": C_,
+                                                               "leistung": "sensor.dose_c_leistung"}))
+geaendert17 = getattr(f17, "geaendert", {})
+check("DG17 der Dialog: ein neues Geraet an der Dose, von der ein anderes wegzog, bekommt die Kennung geraet_geraet_1 (kein "
+      "already_configured); die Dose eines anderen Geraets von heute ist vergeben, beim Anlegen und beim Aendern (dort am Feld Dose, "
+      "nichts gespeichert); eine freie Dose beim Aendern speichert Titel und Daten mit der neuen Dose, die Kennung bleibt",
+      neu17 == {"type": "create_entry", "title": "Spülmaschine", "unique_id": "geraet_geraet_1",
+                "data": {E.GERAET_DOSE: A_, E.GERAET_LEISTUNG: "sensor.dose_a_leistung", E.GERAET_KLASSE: "dishwasher"}}
+      and (besetzt17 or {}).get("errors") == {"dose": "dose_vergeben"}
+      and (vergeben17 or {}).get("type") == "form" and vergeben17.get("errors") == {"dose": "dose_vergeben"} and vor17 is None
+      and umzug17 == {"type": "abort", "reason": "reconfigure_successful"} and geaendert17.get("title") == "Trockner"
+      and geaendert17.get("data") == {E.GERAET_DOSE: C_, E.GERAET_LEISTUNG: "sensor.dose_c_leistung", E.GERAET_KLASSE: "dryer"}
+      and "unique_id" not in geaendert17 and e17.subentries[sid17].unique_id == "geraet_" + B_,
+      f"{neu17} {besetzt17} {vergeben17} {umzug17} {geaendert17}")
+
+e18 = haushalt_eintrag(3, [teil(B_, "Trockner", "dryer"), umgezogen(A_, D_, "Waschmaschine")], "DG18")
+ok18, fehler18, sys18 = einrichten(e18, "DG18", SPEICHER)
+eigen18 = getattr(sys18, "geraete_eigen", None)
+liste18 = liste_von(sys18)
+f18 = getattr(getattr(sys18, "ausfuehrer", None), "freigaben", None)
+ERWARTET18 = [ERWARTET[0], {**ERWARTET[1], "switch_entity_id": D_, "power_entity_id": "sensor.dose_d_leistung"}]
+check("DG18 Einrichtung mit einem umgezogenen Geraet (Eintrag 1.3, gespeicherte bisherige Liste): was FOXdev je Geraet fuehrt, bleibt, "
+      "die Dose ist die neue, der Schluessel steht dabei; geschaltet werden die Dosen von heute, Meldung und Befehlsdienst nennen den "
+      "Schluessel",
+      ok18 is True and fehler18 is None and liste18 == ERWARTET18 and dosen_5a(sys18) == sorted([B_, D_]) and f18 is not None
+      and ("persistent_notification", "create", E.MELDUNG_STARTFEHLER + A_) in f18.nur_5a and (*E.BEFEHLSDIENST, A_) in f18.nur_5b,
+      f"{ok18} {fehler18!r} {liste18} {dosen_5a(sys18)}")
+neue18 = []
+if eigen18 is not None:
+    eigen18.neue_entitaeten, eigen18.zyklus_bekannt = neue18.extend, set()
+    versuche(eigen18._zyklus_nachziehen)
+sid18 = MIG.untereintrag(e18, kennung="geraet_" + A_)
+zyklus18 = sorted((e.device_key, e._attr_unique_id, e.entity_id, getattr(e, TE.TEIL_ATTRIBUT, None)) for e in neue18)
+check("DG18 die Zyklusdauer des umgezogenen Geraets: unique_id und entity_id wie vorher (aus dem Schluessel, nicht aus der neuen Dose), "
+      "am Geraet seines Untereintrags",
+      sid18 is not None and zyklus18[:1] == [(A_, "DG18_foxdev_zyklusdauer_switch_dose_a", "number.foxdev_dose_a_zyklusdauer",
+                                              TE.HAUSHALTSGERAET + sid18)]
+      and [z[:3] for z in zyklus18[1:]] == [(B_, "DG18_foxdev_zyklusdauer_switch_dose_b", "number.foxdev_dose_b_zyklusdauer")],
+      f"{zyklus18} {sid18}")
+dose18 = (eigen18.dose_zu(A_), eigen18.dose_zu(B_), eigen18.dose_zu("switch.fremd")) if eigen18 is not None else None
+meldungen18 = getattr(eigen18, "meldungen", None)
+check("DG18 die Dose zum Schluessel (fuer die Meldungen, deren Einrichtung das Geraet mit dem Schluessel nennt): die von heute, ohne "
+      "Geraet der Schluessel selbst; die eigenen Meldungen fragen FOXdev",
+      dose18 == (D_, B_, "switch.fremd") and meldungen18 is not None and meldungen18._dose_zu(A_) == D_, f"{dose18}")
+nochmal18, _ = versuche(eigen18.geraete_aus_einrichtung, MIG.geraete_der_einrichtung(e18)) if eigen18 else (None, None)
+weiter18, _ = (versuche(eigen18.geraete_aus_einrichtung, [umgezogen(B_, C_, "Trockner", "dryer"), umgezogen(A_, D_, "Waschmaschine")])
+               if eigen18 else (None, None))
+check("DG18 ein zweiter Abgleich aendert nichts; ein weiterer Umzug ist eine Aenderung (nicht weg und dazu), was das Geraet hatte, bleibt",
+      nochmal18 == {"dazu": 0, "weg": 0, "geaendert": 0} and weiter18 == {"dazu": 0, "weg": 0, "geaendert": 1}
+      and liste_von(sys18) == [{**ERWARTET18[0], "switch_entity_id": C_, "power_entity_id": "sensor.dose_c_leistung"}, ERWARTET18[1]],
+      f"{nochmal18} {weiter18} {liste_von(sys18)}")
+
+
+def eintrag_von(system, schluessel):
+    return next((g for g in (liste_von(system) or []) if isinstance(g, dict) and g.get("device_key") == schluessel), {})
+
+
+_, fehler19a = versuche(GD.geraetefeld_setzen, eigen18.umgebung, A_, "manual_duration_slots_override", 5) if eigen18 else (None, None)
+feld19 = eintrag_von(sys18, A_).get("manual_duration_slots_override")
+_, fehler19b = (versuche(GD.set_foxplugs_device_override, eigen18.umgebung, {"device_key": A_, "manual_duration_slots_override": 6})
+                if eigen18 else (None, None))
+zyklus19 = eintrag_von(sys18, A_).get("manual_duration_slots_override")
+antwort19, fehler19c = (versuche(GD.foxdev_voreinstellungen, eigen18.umgebung, {"device_key": A_, "zuruecksetzen": True})
+                        if eigen18 else (None, None))
+check("DG19 die Dienste schreiben ins Geraet mit dem Schluessel, auch wenn es an einer anderen Dose haengt: ein Feld "
+      "(geraetefeld_setzen), die Zyklusdauer von Hand (set_foxplugs_device_override), die Voreinstellungen (zuruecksetzen)",
+      fehler19a is None and feld19 == 5 and fehler19b is None and zyklus19 == 6 and fehler19c is None
+      and (antwort19 or {}).get("geaendert") is True and "voreinstellungen" not in eintrag_von(sys18, A_)
+      and eintrag_von(sys18, A_).get("switch_entity_id") == D_,
+      f"{fehler19a!r} {feld19} {fehler19b!r} {zyklus19} {antwort19} {fehler19c!r} {eintrag_von(sys18, A_)}")
+
+for eid in ("DG10_13", "DG10_13_neu", "DG10_12", "DG16", "DG18"):
     TE.zentrale_vergessen(eid)
 for ordner in ORDNER:
     shutil.rmtree(ordner, ignore_errors=True)

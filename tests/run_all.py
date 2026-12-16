@@ -27,14 +27,23 @@ ERWARTETE_SUITEN = [
     "test_meldungen.py", "test_netz_haupt.py", "test_prognose.py", "test_prognose_uebernahme.py", "test_quellenweiche.py",
     "test_riegel.py", "test_schatten.py", "test_schatten_geraete_meldungen.py", "test_schatten_meldungen.py",
     "test_speicher_eigenschaften.py", "test_teile.py", "test_teileliste.py", "test_uebernahme.py", "test_uebernahme_box.py",
-    "test_uebernahme_geraete.py", "test_uebernahme_laden.py", "test_uebernahme_quellen.py", "test_verlauf.py",
-    "test_verlauf_uebernahme.py", "test_zutritte.py"]
+    "test_uebernahme_fahrtenbuch.py", "test_uebernahme_geraete.py", "test_uebernahme_laden.py", "test_uebernahme_quellen.py",
+    "test_verlauf.py", "test_verlauf_uebernahme.py", "test_zutritte.py"]
 # Der Boden: die Zahl der Zusicherungen bei der ersten Ausfuhr (Stufe 6c). Er wird nur angehoben.
 # Stufe 6d (12.12.2026): dazu tests/test_dashboard_vorlage.py (6, mit dem oeffentlichen README) = 1749.
 # Stufe 6g (15.12.2026): dazu tests/test_dialog_sonne.py (17) und Teil I von tests/test_prognose_uebernahme.py (10) = 1776.
 # Stufe 6f (15.12.2026, ein Auto anlegen): tests/test_dialog_auto.py +6 = 1782.
 # 16.12.2026 (das Icon, 0.20.1): tests/test_riegel.py +16, tests/test_karte_auslieferung.py +3 = 1801.
-MINDEST_ZUSICHERUNGEN = 1801
+# 16.12.2026 (technische Reste): tests/test_laden.py -1 (das Ereignis "helfer" des Kerns ist weg, die Pruefung war tot),
+# tests/test_uebernahme_laden.py +1 (UL25c), tests/test_teile.py +5 (T29-T33, Geraete loeschen) = 1806.
+# 16.12.2026 (Stufe 4e, dritter Teil, FOXdevs Ablage je Geraet): tests/test_dialog_geraet.py +12, tests/test_schatten_geraete_meldungen.py
+# +2 = 1815 allein auf 1801 (gezaehlt in der Ausfuhr: ausfuhr.py tests --arbeitsbaum, 41 Suiten).
+# 16.12.2026 (zusammengefuehrt mit dem Fahrtenbuch am EU-Wert, dazu TL12 der Teileliste): 1834 (gezaehlt in der Ausfuhr:
+# ausfuhr.py tests --arbeitsbaum, 41 Suiten).
+# 16.12.2026 (die Fahrtenbuch-Uebernahme oeffentlich): dazu tests/test_uebernahme_fahrtenbuch.py (60: Teil B auf erfundenen Faellen,
+# UF83 bis UF89 aus Teil C, Teil D; Teil A und UF80 bis UF82 mit den Faellen der Gegenprobe bleiben privat) = 1894 (gezaehlt in der
+# Ausfuhr: ausfuhr.py tests --arbeitsbaum, 42 Suiten).
+MINDEST_ZUSICHERUNGEN = 1894
 
 
 def main() -> int:

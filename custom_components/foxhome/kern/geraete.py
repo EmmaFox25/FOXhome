@@ -1300,7 +1300,9 @@ def _parse_foxplugs_devices(raw: str | None, liegen: list[dict[str, Any]] | None
 
     Stufe 3b: ein vollstaendiger Eintrag ohne eine der drei Klassen (FOXPLUGS_PROFILES) bleibt ebenfalls liegen; mit
     `liegen` bekommt der Aufrufer ihn (name, switch_entity_id, profile) zum Melden. Stufe 3e: gueltige eigene Werte stehen
-    unter "voreinstellungen", ungueltige als Saetze unter "voreinstellungen_fehler" (es gilt dann die Klasse).
+    unter "voreinstellungen", ungueltige als Saetze unter "voreinstellungen_fehler" (es gilt dann die Klasse). Stufe 4e: ein
+    device_key des Eintrags (ohne Rand) steht auch im Geraet und im liegengelassenen, damit device_key_for ihn findet und
+    orphan_device_keys die Zeilen eines umgezogenen Geraets nicht als Waisen nimmt.
     """
     if not raw:
         return []
@@ -1320,12 +1322,17 @@ def _parse_foxplugs_devices(raw: str | None, liegen: list[dict[str, Any]] | None
         if not name or not switch_entity_id or not power_entity_id:
             continue
         manual_duration_slots_override = _number(entry.get("manual_duration_slots_override"))
+        # Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): der feste Schluessel des Geraets, nach dem die Ablage geht
+        # (device_key_for); er bleibt, wenn das Geraet auf eine andere Dose umzieht. Ohne ihn (bisherige Listen, set_foxplugs) gilt
+        # die Dose wie bisher.
+        schluessel = entry.get("device_key")
+        schluessel = {"device_key": schluessel.strip()} if isinstance(schluessel, str) and schluessel.strip() else {}
         # Die Klasse waehlt das Bild und den Zweig der Zustandsmaschine. Ohne eine der drei bleibt das Geraet liegen
         # (Stufe 3b), statt still als Dauerlaeufer zu laufen.
         profile = str(entry.get("profile") or "").strip()
         if profile not in FOXPLUGS_PROFILES:
             if liegen is not None:
-                liegen.append({"name": name, "switch_entity_id": switch_entity_id, "profile": profile})
+                liegen.append({"name": name, "switch_entity_id": switch_entity_id, "profile": profile, **schluessel})
             continue
         geraet = (
             {
@@ -1337,6 +1344,7 @@ def _parse_foxplugs_devices(raw: str | None, liegen: list[dict[str, Any]] | None
                 ),
                 "profile": profile,
                 "nur_jetzt": _bool_value(entry.get("nur_jetzt")) is True,
+                **schluessel,
             }
         )
         # Stufe 3e: die eigenen Werte des Geraets (voreinstellungen_pruefen). Ganz oder gar nicht: mit einem Fehler gilt die
@@ -1386,8 +1394,15 @@ def orphan_device_keys(stored_keys: list[str], devices: list[dict[str, Any]]) ->
 def device_key_for(device: dict[str, Any]) -> str | None:
     """A device's stable identity - unlike FOXdure, FOXplugs has exactly one
     hardware source (a Shelly switch entity), so its own entity_id is a
-    stable key with no dual-mode migration needed."""
-    return device.get("switch_entity_id") or None
+    stable key with no dual-mode migration needed.
+
+    Stufe 4e, dritter Teil (16.12.2026, Ablage je Geraet): der feste
+    Schluessel aus FOXdevs Liste (device_key, aus der Kennung des Teils
+    "Geraet"), sonst wie bisher die Dose. Geschaltet wird immer
+    device["switch_entity_id"], nie der Schluessel: nach einem Umzug nennt
+    er die alte Dose.
+    """
+    return device.get("device_key") or device.get("switch_entity_id") or None
 
 
 def _load_cycles(raw: Any) -> list[float]:

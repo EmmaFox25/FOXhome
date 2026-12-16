@@ -23,6 +23,11 @@ Seit Stufe 3e dazu foxdev_voreinstellungen (ohne Vorbild in FOXcore): die Vorein
 Seit Stufe 4d, zweitem Teil (11.12.2026), traegt die Einrichtung die Geraete (Eintrag 1.3): FOXdevs Liste folgt ihr, und set_foxplugs
 weist eine Liste (foxplugs_devices) ab, sobald das gilt (umgebung.liste_aus_einrichtung); sonst ginge sie beim naechsten Start verloren.
 Geraete legt der Dialog "Geraet" in HA an, aendert und entfernt sie. Die anderen Schluessel von set_foxplugs bleiben, wie sie sind.
+
+Seit Stufe 4e, drittem Teil (16.12.2026, Ablage je Geraet): device_key ist der feste Schluessel des Geraets, nicht mehr immer seine
+Dose. Die Dienste finden einen Eintrag der gespeicherten Liste darum ueber seinen Schluessel (einrichtung.listen_schluessel, wie der
+Kern ihn liest), nicht ueber switch_entity_id; sonst schrieben die Zyklusdauer, das Feld und die Voreinstellungen eines umgezogenen
+Geraets ins Leere.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from __future__ import annotations
 import json
 from typing import Any, Protocol
 
+from .kern import einrichtung as E
 from .kern import geraete as G
 from .kern import geraete_uhr as dt_util
 
@@ -185,7 +191,7 @@ def set_foxplugs_device_override(u: Umgebung, daten: dict[str, Any]) -> None:
         if isinstance(device_list, list):
             changed = False
             for item in device_list:
-                if isinstance(item, dict) and item.get("switch_entity_id") == device_key:
+                if isinstance(item, dict) and E.listen_schluessel(item) == device_key:
                     item["manual_duration_slots_override"] = daten["manual_duration_slots_override"]
                     changed = True
             if changed:
@@ -604,7 +610,7 @@ def foxdev_voreinstellungen(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any
         if neu != eigen or geraet.get("voreinstellungen_fehler"):
             liste = json.loads(config.get("foxplugs_devices") or "[]")
             for item in liste:
-                if isinstance(item, dict) and str(item.get("switch_entity_id") or "").strip() == device_key:
+                if isinstance(item, dict) and E.listen_schluessel(item) == device_key:
                     if neu:
                         item["voreinstellungen"] = neu
                     else:
@@ -648,7 +654,7 @@ def geraetefeld_setzen(u: Umgebung, device_key: str, field: str, value: Any) -> 
         device_list = []
     changed = False
     for item in device_list:
-        if isinstance(item, dict) and item.get("switch_entity_id") == device_key:
+        if isinstance(item, dict) and E.listen_schluessel(item) == device_key:
             item[field] = value
             changed = True
     if changed:

@@ -45,10 +45,12 @@ ohne Netzzaehler).
 Seit Stufe 4d, zweitem Teil (11.12.2026, Eintragsversion 1.3, docs/gliederung_plan_2026-12-08.md), traegt die Einrichtung die Geraete:
 Bei FOXhome steht "Geraet hinzufuegen" (der Dialog `GeraetDialog`, ein Untereintrag der Art "geraet"): Name, Klasse (die drei von
 FOXdev), Steckdose und Leistungsmesser, geprueft im Kern (einrichtung.geraet_pruefen; ein Name oder eine Dose nur einmal). Aendern
-geht mit HAs "Neu konfigurieren" am Geraet: Name, Klasse und Leistungsmesser. Die Dose bleibt, weil FOXdev nach ihr lernt (bis 4e);
-eine andere Dose ist ein neues Geraet. Entfernen ist HAs eigenes Entfernen des Untereintrags, HA nimmt das Geraet "FOXdev <Name>"
-und seine Entitaeten mit. Jede Aenderung laedt FOXhome neu (der Zuhoerer der Einstellungen), und FOXdevs Liste folgt der Einrichtung.
-Solange der Eintrag nicht 1.3 ist (die Migration ging schief), bricht der Dialog ab (nicht_bereit).
+geht mit HAs "Neu konfigurieren" am Geraet: Name, Klasse, Leistungsmesser und seit Stufe 4e, drittem Teil (16.12.2026), auch die
+Dose. FOXdev lernt nach dem festen Schluessel des Geraets (in der Kennung des Untereintrags, einrichtung.geraet_schluessel), nicht nach
+der Dose: Zieht ein Geraet um, bleiben Gelerntes, Programme, Verlauf und Entitaeten. Entfernen ist HAs eigenes Entfernen des
+Untereintrags, HA nimmt das Geraet "FOXdev <Name>" und seine Entitaeten mit. Jede Aenderung laedt FOXhome neu (der Zuhoerer der
+Einstellungen), und FOXdevs Liste folgt der Einrichtung. Solange der Eintrag nicht 1.3 ist (die Migration ging schief), bricht der
+Dialog ab (nicht_bereit).
 
 Seit Stufe 4d, fuenftem Teil, zweitem Abschnitt (11.12.2026), ist der Haupteintrag ein Dialog: HAs "Neu konfigurieren" am Eintrag
 FOXhome aendert seine Daten (die Handys, den Pfad des Dashboards, was FOXhome im Haus genau einmal liest, und die Preise des Verlaufs;
@@ -379,17 +381,15 @@ class FoxhomeOptionsFlow(config_entries.OptionsFlow):
 # ------------------------------------------------------------------------------------------------------------------------------------
 # Stufe 4d, zweiter Teil: der Dialog "Geraet" (ein Untereintrag je Haushaltsgeraet, "FOXdev <Name>")
 # ------------------------------------------------------------------------------------------------------------------------------------
-def geraet_schema(neu: bool) -> vol.Schema:
-    """Die Felder des Dialogs "Geraet": Name, Klasse, beim Anlegen die Steckdose, Leistungsmesser."""
-    felder = {
+def geraet_schema() -> vol.Schema:
+    """Die Felder des Dialogs "Geraet": Name, Klasse, Steckdose, Leistungsmesser (seit 4e, drittem Teil, auch beim Aendern die Dose)."""
+    return vol.Schema({
         vol.Required(E.GERAET_NAME): TextSelector(TextSelectorConfig()),
         vol.Required(E.GERAET_KLASSE): SelectSelector(SelectSelectorConfig(options=list(KLASSEN), translation_key=E.GERAET_KLASSE,
                                                                            mode=SelectSelectorMode.DROPDOWN)),
-    }
-    if neu:
-        felder[vol.Required(E.GERAET_DOSE)] = EntitySelector(EntitySelectorConfig(domain="switch"))
-    felder[vol.Required(E.GERAET_LEISTUNG)] = EntitySelector(EntitySelectorConfig(domain="sensor"))
-    return vol.Schema(felder)
+        vol.Required(E.GERAET_DOSE): EntitySelector(EntitySelectorConfig(domain="switch")),
+        vol.Required(E.GERAET_LEISTUNG): EntitySelector(EntitySelectorConfig(domain="sensor")),
+    })
 
 
 def _geraete(entry, ausser=None) -> list:
@@ -409,29 +409,29 @@ class GeraetDialog(config_entries.ConfigSubentryFlow):
         if user_input is not None:
             fehler = E.geraet_pruefen(user_input, _geraete(entry), KLASSEN)
             if not fehler:
-                t = E.geraet_teil(user_input)
+                # Stufe 4e: der Schluessel ist die Dose, ausser ein anderes Geraet traegt sie schon als seinen (es zog von ihr weg)
+                t = E.geraet_teil(user_input, _geraete(entry))
                 return self.async_create_entry(title=t.titel, data=dict(t.daten), unique_id=t.kennung)
-        return self.async_show_form(step_id="user", data_schema=self.add_suggested_values_to_schema(geraet_schema(True), user_input or {}),
+        return self.async_show_form(step_id="user", data_schema=self.add_suggested_values_to_schema(geraet_schema(), user_input or {}),
                                     errors=fehler)
 
     async def async_step_reconfigure(self, user_input=None):
         entry, u = self._get_entry(), self._get_reconfigure_subentry()
         if not migration.traegt_geraete(entry):
             return self.async_abort(reason="nicht_bereit")
-        dose = u.data.get(E.GERAET_DOSE)
         fehler: dict = {}
         if user_input is not None:
-            eingabe = {**user_input, E.GERAET_DOSE: dose}
-            fehler = E.geraet_pruefen(eingabe, _geraete(entry, ausser=u.subentry_id), KLASSEN)
-            if E.GERAET_DOSE in fehler:  # die Dose steht nicht im Formular: ihr Fehler gilt dem ganzen
-                fehler["base"] = fehler.pop(E.GERAET_DOSE)
+            fehler = E.geraet_pruefen(user_input, _geraete(entry, ausser=u.subentry_id), KLASSEN)
             if not fehler:
-                t = E.geraet_teil(eingabe)
+                # Stufe 4e: nur Titel und Daten; die Kennung des Untereintrags (und mit ihr der Schluessel, nach dem FOXdev lernt)
+                # bleibt, auch mit einer anderen Dose
+                t = E.geraet_teil(user_input)
                 return self.async_update_and_abort(entry, u, title=t.titel, data={**dict(u.data), **dict(t.daten)})
         vorschlag = user_input if user_input is not None else {E.GERAET_NAME: u.title, E.GERAET_KLASSE: u.data.get(E.GERAET_KLASSE),
+                                                               E.GERAET_DOSE: u.data.get(E.GERAET_DOSE),
                                                                E.GERAET_LEISTUNG: u.data.get(E.GERAET_LEISTUNG)}
-        return self.async_show_form(step_id="reconfigure", data_schema=self.add_suggested_values_to_schema(geraet_schema(False), vorschlag),
-                                    errors=fehler, description_placeholders={"dose": str(dose)})
+        return self.async_show_form(step_id="reconfigure", data_schema=self.add_suggested_values_to_schema(geraet_schema(), vorschlag),
+                                    errors=fehler)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------

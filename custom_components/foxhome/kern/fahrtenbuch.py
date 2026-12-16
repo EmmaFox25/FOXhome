@@ -159,6 +159,7 @@ class Quellen:
     zaehler: Optional[Stand] = None  # Zaehlerstand der Box (kWh)
     eu_km: Optional[Stand] = None  # km-Stand aus den EU-Daten; Attribut data_captured_at
     namen: Namen = Namen()
+    km_faktor: Optional[float] = None  # seit 16.12.2026: EU-km je km des Trackers (km_faktor), None: die Strecke bleibt beim Tracker
 
 
 @dataclass(frozen=True)
@@ -572,8 +573,11 @@ KM_ABGLEICH_NACH_ENDE_S = 60  # s: so lange nach dem Ausschalten (und dem letzte
 VERSATZ_GRENZEN = (-1000.0, 1000.0)  # wie der Helfer des Versatzes (min/max auf der Anlage)
 
 
-def km_abgleich(z: Zustand, q: Quellen, alt: Optional[Stand], neu: Optional[Stand]) -> Tuple[Optional[float], str]:
-    """Der Versatz, mit dem der km-Stand dem neuen EU-Wert gleicht, oder None; dazu der Grund (ohne Zahlen).
+def km_eu_punkt(z: Zustand, q: Quellen, alt: Optional[Stand],
+                neu: Optional[Stand]) -> Tuple[Optional[Tuple[float, float]], str]:
+    """Der neue EU-Wert und der Zaehler des Trackers von jetzt (beide km), wenn das Auto den Wert im Stand aufnahm, sonst None; dazu
+    der Grund (ohne Zahlen). Die Bedingungen des km-Abgleichs (km_abgleich) bis zum Zaehler des Trackers, in derselben Reihenfolge;
+    seit 16.12.2026 lernt daraus auch der Faktor der Strecke (km_faktor).
 
     Plan docs/gliederung_plan_2026-12-08.md, "Danach" (11.12.2026, nach Stufe 3): Der Tracker zaehlt rund 3,7 % zu
     wenig; der EU-Wert kommt vom Auto (Betreiber 11.12.: er stimmt mit dem im Auto ueberein). Ein neuer EU-Wert (Bedingung wie "km-Stand
@@ -607,15 +611,84 @@ def km_abgleich(z: Zustand, q: Quellen, alt: Optional[Stand], neu: Optional[Stan
     odo = _attr(q.tracker, "odometer")
     if not (_zahltyp(odo) and odo >= 0):
         return None, "Tracker ohne Zaehler"
+    return (km, float(odo) / 1000), "im Stand"
+
+
+def km_abgleich(z: Zustand, q: Quellen, alt: Optional[Stand], neu: Optional[Stand]) -> Tuple[Optional[float], str]:
+    """Der Versatz, mit dem der km-Stand dem neuen EU-Wert gleicht, oder None; dazu der Grund (ohne Zahlen). Im Stand wie in
+    km_eu_punkt; unter KM_ABGLEICH_AB Abweichung bleibt der Versatz (der EU-Wert hat ganze km)."""
+    punkt, grund = km_eu_punkt(z, q, alt, neu)
+    if punkt is None:
+        return None, grund
+    km, tracker_km = punkt
     if not _ist_zahl(_states(q.km_versatz)):
         return None, "Versatz nicht lesbar"
-    stand = float(odo) / 1000 + float(_states(q.km_versatz))
+    stand = tracker_km + float(_states(q.km_versatz))
     if abs(km - stand) < KM_ABGLEICH_AB:
         return None, "km-Stand stimmt"
-    versatz = round(km - float(odo) / 1000, 3)
+    versatz = round(km - tracker_km, 3)
     if not VERSATZ_GRENZEN[0] <= versatz <= VERSATZ_GRENZEN[1]:
         return None, "Versatz ausserhalb des Helfers"
     return versatz, "nachgestellt"
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Strecke am EU-Wert (FOXhome, seit 16.12.2026; Betreiber: "Ja kann auf eu werte gestellt werden")
+# --------------------------------------------------------------------------------------------------------------
+# Der Tracker zaehlt zu wenig (11.12.: 3,7 %, kurze Fahrten mehr). Jeder EU-Wert, den das Auto im Stand aufnahm, ist ein Punkt
+# (EU-km, Tracker-km); der Faktor ist der Zuwachs des EU-Werts durch den des Trackers vom aeltesten bis zum neuesten Punkt. Strecke und
+# Verbrauch einer Fahrt rechnen mit Tracker-km mal Faktor; ohne Faktor wie bisher mit dem Tracker.
+KM_FAKTOR_AB = 100.0  # km Tracker: ueber eine kuerzere Spanne gilt kein Faktor (der EU-Wert hat ganze km, 1 km sind dort 1 %)
+KM_FAKTOR_FENSTER = 1500.0  # km Tracker: aeltere Punkte fallen weg, der Faktor folgt Fahrweise und Tracker
+KM_FAKTOR_GRENZEN = (0.9, 1.2)  # ausserhalb gilt kein Faktor (Tracker getauscht, Zaehler gesprungen, EU-Wert falsch)
+KM_PUNKT_ABSTAND = 10.0  # km Tracker: ein neuer Punkt naeher am letzten ersetzt diesen (nie den aeltesten)
+KM_RUECKSPRUNG = 0.5  # km: geht der Tracker um mehr zurueck (oder der EU-Wert um mehr als 1 km), beginnen die Punkte neu
+
+
+def km_punkte_lesen(punkte: Any) -> List[List[float]]:
+    """Die lesbaren Punkte [Zeit, EU-km, Tracker-km] aus dem Speicher (eine Liste von Listen mit drei Zahlen), sonst keine."""
+    aus: List[List[float]] = []
+    for p in punkte if isinstance(punkte, (list, tuple)) else ():
+        try:
+            if isinstance(p, (list, tuple)) and len(p) == 3 and not any(isinstance(x, bool) for x in p):
+                aus.append([float(p[0]), float(p[1]), float(p[2])])
+        except (TypeError, ValueError):
+            continue
+    return aus
+
+
+def km_punkte_merken(punkte: Any, zeit: float, eu_km: float, tracker_km: float) -> List[List[float]]:
+    """Die Punkte [Zeit, EU-km, Tracker-km] mit dem neuen, aufsteigend. Unlesbare alte Punkte fallen weg. Springt der Tracker um mehr
+    als KM_RUECKSPRUNG zurueck oder der EU-Wert um mehr als 1 km, beginnen die Punkte neu. Liegt der neue weniger als
+    KM_PUNKT_ABSTAND hinter dem letzten, ersetzt er ihn, solange dieser nicht der aelteste ist; Punkte mehr als KM_FAKTOR_FENSTER
+    hinter dem neuen fallen weg."""
+    neu = [float(zeit), float(eu_km), float(tracker_km)]
+    alt = km_punkte_lesen(punkte)
+    if alt and (neu[2] < alt[-1][2] - KM_RUECKSPRUNG or neu[1] < alt[-1][1] - 1):
+        alt = []
+    if len(alt) >= 2 and neu[2] - alt[-1][2] < KM_PUNKT_ABSTAND:
+        alt[-1] = neu
+    else:
+        alt.append(neu)
+    return [p for p in alt if neu[2] - p[2] <= KM_FAKTOR_FENSTER]
+
+
+def km_faktor(punkte: Any) -> Optional[float]:
+    """Wie viele EU-km ein km des Trackers ist: der Zuwachs des EU-Werts durch den des Trackers vom aeltesten bis zum neuesten Punkt,
+    auf 4 Stellen; None unter KM_FAKTOR_AB km Tracker, ausserhalb KM_FAKTOR_GRENZEN oder bei unlesbaren Punkten."""
+    try:
+        if not isinstance(punkte, (list, tuple)) or len(punkte) < 2:
+            return None
+        a, b = punkte[0], punkte[-1]
+        d_tracker, d_eu = float(b[2]) - float(a[2]), float(b[1]) - float(a[1])
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not d_tracker >= KM_FAKTOR_AB:
+        return None
+    f = d_eu / d_tracker
+    if not KM_FAKTOR_GRENZEN[0] <= f <= KM_FAKTOR_GRENZEN[1]:
+        return None
+    return round(f, 4)
 
 
 def vorlage_bordspannung(tracker: Optional[Stand]) -> str:
@@ -1352,7 +1425,10 @@ def _eintrag_rechnen(w: _Arbeit, a: Ausloeser) -> Dict[str, Any]:
     x = _i(d.get("km_ende", -1), -1)
     k1 = _wert(x if x >= 0 else (_i(kg1) if kg1 >= 0 else -1))
     km = _wert((k1 - k0) if (k0 >= 0 and k1 >= k0) else -1)
-    km_genau = _wert(_rund(kg1 - kg0, 2) if (kg0 >= 0 and kg1 >= kg0) else None)
+    km_tracker = _wert(_rund(kg1 - kg0, 2) if (kg0 >= 0 and kg1 >= kg0) else None)
+    # seit 16.12.2026 die Strecke am EU-Wert: Tracker-km mal Faktor (km_faktor), ohne Faktor wie bisher der Tracker
+    faktor = q.km_faktor if (km_tracker is not None and isinstance(q.km_faktor, float)) else None
+    km_genau = _wert(_rund((kg1 - kg0) * faktor, 2)) if faktor is not None else km_tracker
     s0 = _wert(_f(wv.get("s0", FEHLT), -1))
     s = _f(wv.get("s1", FEHLT), -1)
     az = _f(_attr(q.anker_zeit, "timestamp"), 0)
@@ -1379,7 +1455,13 @@ def _eintrag_rechnen(w: _Arbeit, a: Ausloeser) -> Dict[str, Any]:
     titel = _wert(f"{_jtext(km_text)} · {s0_t} → {s1_t} %")
     hinweis = _wert(d.get("hinweis", ""))
     if km_genau is not None:
-        klammer = hinweis if hinweis else ("Tracker, km-Stand " + _punkt1(kg0) + " → " + _punkt1(kg1))
+        if hinweis:
+            klammer = hinweis
+        elif faktor is not None:
+            klammer = ("Tracker " + _punkt1(km_tracker) + " km, mal " + ("%.3f" % faktor).replace(".", ",") + " auf den EU-Wert; km-Stand "
+                       + _punkt1(kg0) + " → " + _punkt1(kg1))
+        else:
+            klammer = "Tracker, km-Stand " + _punkt1(kg0) + " → " + _punkt1(kg1)
         strecke = f"{_jtext(km_text)} ({_jtext(klammer)})"
     elif km >= 0:
         klammer = hinweis if hinweis else ("km-Stand " + _jtext(k0) + " → " + _jtext(k1))
@@ -1396,7 +1478,9 @@ def _eintrag_rechnen(w: _Arbeit, a: Ausloeser) -> Dict[str, Any]:
         "Verbrauch: " + ((_punkt1(verbrauch) + " kWh/100 km") if verbrauch is not None else "unbekannt"),
         "Daten: fmt=1;b=" + _jtext(wv.get("b", FEHLT)) + ";e=" + _jtext(wv.get("e", FEHLT)) + f";k0={k0};k1={k1};km={km};s0={s0};s1={s1}"
         + ";kwh=" + (_jtext(kwh) if kwh is not None else "") + ";verbrauch=" + (_jtext(verbrauch) if verbrauch is not None else "")
-        + f";akku={akku};km_genau=" + (_jtext(km_genau) if km_genau is not None else ""),
+        + f";akku={akku};km_genau=" + (_jtext(km_genau) if km_genau is not None else "")
+        # seit 16.12.2026, nur mit Faktor (ohne bleibt die Zeile wie bisher): die Strecke des Trackers und der Faktor
+        + ((";km_tracker=" + _jtext(km_tracker) + ";km_faktor=" + _jtext(faktor)) if faktor is not None else ""),
     ]
     text = _wert("\n".join(zeilen))
     schreiben = _wert((km_genau >= 0.1) if km_genau is not None else (km != 0))

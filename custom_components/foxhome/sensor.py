@@ -625,7 +625,8 @@ class FoxcarReichtNoch(_FoxcarSensor):
 class FoxcarFahrt(_FoxcarSensor):
     """Teil 2, 4a uebernommen: was das Fahrtenbuch gerade weiss: steht, fährt (eine laufende Fahrt) oder wartet auf km (ein
     Wartezettel). Die 5 Merkzettel (laufende Fahrt, zwei Wartezettel, Parkplatz, Standzeit) stehen als Attribute daneben, nicht im
-    Recorder (Orte und Zeiten der Fahrten; Regel H18). Meldet sich nur, wenn sich ein Merkzettel aendert."""
+    Recorder (Orte und Zeiten der Fahrten; Regel H18). Meldet sich nur, wenn sich ein Merkzettel aendert. Seit 16.12.2026 dazu
+    km_faktor, der Faktor der Strecke (EU-km je km des Trackers, ohne None; im Recorder, er aendert sich selten)."""
 
     _unrecorded_attributes = frozenset({"laufend", "wartet", "wartet2", "parkplatz", "standzeit"})
 
@@ -635,7 +636,7 @@ class FoxcarFahrt(_FoxcarSensor):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return self._quelle.merkzettel() if self._bereit() else {}
+        return {**self._quelle.merkzettel(), "km_faktor": self._quelle.km_faktor()} if self._bereit() else {}
 
 
 class FoxcarKmStand(_FoxcarSensor):
