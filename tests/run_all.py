@@ -24,7 +24,7 @@ ERWARTETE_SUITEN = [
     "test_dialog_sonne.py", "test_dialog_speicher.py", "test_dialog_wallbox.py", "test_einrichtung.py", "test_fahrtenbuch.py",
     "test_foxcar_einstellungen.py", "test_geraete.py", "test_geraete_meldungen.py", "test_haus_speicher.py",
     "test_haus_speicher_uebernahme.py", "test_haushalt.py", "test_karte_auslieferung.py", "test_karte_probe.py", "test_laden.py", "test_ladestand.py",
-    "test_meldungen.py", "test_netz_haupt.py", "test_prognose.py", "test_prognose_uebernahme.py", "test_quellenweiche.py",
+    "test_meldungen.py", "test_netz_haupt.py", "test_ohne_anlage.py", "test_prognose.py", "test_prognose_uebernahme.py", "test_quellenweiche.py",
     "test_riegel.py", "test_schatten.py", "test_schatten_geraete_meldungen.py", "test_schatten_meldungen.py",
     "test_speicher_eigenschaften.py", "test_teile.py", "test_teileliste.py", "test_uebernahme.py", "test_uebernahme_box.py",
     "test_uebernahme_fahrtenbuch.py", "test_uebernahme_geraete.py", "test_uebernahme_laden.py", "test_uebernahme_quellen.py",
@@ -45,7 +45,9 @@ ERWARTETE_SUITEN = [
 # Ausfuhr: ausfuhr.py tests --arbeitsbaum, 42 Suiten).
 # 16.12.2026 (Kartenprobe ohne Browser): tests/test_karte_probe.py bringt mit node 34 ein, ohne node 0; der Boden rechnet nicht mit
 # ihr (die Suite prueft ihre Zahl selbst) und bleibt 1894.
-MINDEST_ZUSICHERUNGEN = 1894
+# 17.12.2026 (FOXhome ohne anlage.py und ohne Probe, wie bei jedem, der es einbaut; dort warf der Start der Meldungen der Geraete bei
+# jedem Start von HA): tests/test_ohne_anlage.py (3, neu) = 1897.
+MINDEST_ZUSICHERUNGEN = 1897
 
 
 def main() -> int:

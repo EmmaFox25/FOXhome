@@ -468,7 +468,8 @@ class GeraeteMeldungenSchatten:
     def _start(self, art: str) -> None:
         t = time.time()
         for eid in (self.status, self.speicherladen):
-            self._spiegel[eid] = self._zustand_lesen(eid)
+            if eid:  # ohne anlage.py nennt keiner FOXcores Projektion (speicherladen None); HA warf dann bei jedem Start (17.12.2026)
+                self._spiegel[eid] = self._zustand_lesen(eid)
         self.gestartet = True
         self.start_art = art
         self.gestartet_ts = t
