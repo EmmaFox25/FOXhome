@@ -20,7 +20,7 @@ import _laeufer  # noqa: E402
 
 PYTHON_MINDESTENS = (3, 14)
 ERWARTETE_SUITEN = [
-    "test_ablage_ort.py", "test_box.py", "test_dashboard_vorlage.py", "test_diagnose.py", "test_dialog_auto.py", "test_dialog_geraet.py", "test_dialog_haupt.py",
+    "test_ablage_ort.py", "test_box.py", "test_dashboard_vorlage.py", "test_dashboard_anlegen.py", "test_diagnose.py", "test_dialog_auto.py", "test_dialog_geraet.py", "test_dialog_haupt.py",
     "test_dialog_sonne.py", "test_dialog_speicher.py", "test_dialog_wallbox.py", "test_einrichtung.py", "test_fahrtenbuch.py",
     "test_foxcar_einstellungen.py", "test_geraete.py", "test_geraete_meldungen.py", "test_haus_speicher.py",
     "test_haus_speicher_uebernahme.py", "test_haushalt.py", "test_karte_auslieferung.py", "test_karte_probe.py", "test_laden.py", "test_ladestand.py",
@@ -49,7 +49,9 @@ ERWARTETE_SUITEN = [
 # jedem Start von HA): tests/test_ohne_anlage.py (3, neu) = 1897.
 # 17.12.2026 (0.21.0, Ueberschussgeraete von FOXdev: Waermepumpe oder Heizung von Hand an oder aus oder mit dem Ueberschuss):
 # tests/test_ueberschuss.py (37, neu) = 1934.
-MINDEST_ZUSICHERUNGEN = 1934
+# 17.12.2026 (0.22.0, FOXhome legt das Dashboard eines neuen Haushalts einmal selbst an): tests/test_dashboard_anlegen.py
+# (16, neu) = 1950.
+MINDEST_ZUSICHERUNGEN = 1950
 
 
 def main() -> int:

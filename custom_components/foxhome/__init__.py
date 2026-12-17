@@ -46,7 +46,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from . import aufraeumen, bestand, box_zugang, karte, migration, teile
+from . import aufraeumen, bestand, box_zugang, dashboard, karte, migration, teile
 from .box_eigen import EigeneBox, ladestation_da
 from .const import DATEI, ELLI_ADRESSE, ELLI_BENUTZER, ELLI_PASSWORT, ORT, PLATTFORMEN, TAKT_S, elli_zugang, plattformen
 from .elli import ElliSchnittstelle
@@ -431,6 +431,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Stufe 1 der Gliederung (09.12.2026, teile.py): zuerst das Geraet der Zentrale, damit jedes andere Geraet gleich an ihr haengt
     teile.zentrale_anlegen(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, system.plattformen)
+    # 0.22.0 (17.12.2026): ein neuer Haushalt bekommt sein Dashboard von FOXhome (dashboard.py), einmal, wenn HA gestartet ist; ein
+    # vorhandenes bleibt unberuehrt, und scheitert es, geht es weiter. Zuletzt: die Pruefung laeuft nach den Starts der Schatten
+    dashboard.einrichten(hass, entry)
     return True
 
 

@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.21.1";
+export const VERSION = "0.22.0";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };

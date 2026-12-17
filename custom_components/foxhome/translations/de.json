@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "FOXhome einrichten",
-        "description": "FOXhome führt Netz, Sonne, Speicher, Wallbox und Haushaltsgeräte zusammen und nimmt Viertelstunden und Statuswechsel in /config/.storage/foxhome.db auf. Nach dem Anlegen unter „Neu konfigurieren“ eintragen, was es im Haus einmal gibt (Handys, Netzzähler, Preise), und Speicher, Wallbox und Geräte als Teile hinzufügen. Geschaltet wird nur, was dort eingetragen ist."
+        "description": "FOXhome führt Netz, Sonne, Speicher, Wallbox und Haushaltsgeräte zusammen und nimmt Viertelstunden und Statuswechsel in /config/.storage/foxhome.db auf. Nach dem Anlegen unter „Neu konfigurieren“ eintragen, was es im Haus einmal gibt (Handys, Netzzähler, Preise), und Speicher, Wallbox und Geräte als Teile hinzufügen. Geschaltet wird nur, was dort eingetragen ist. Das Dashboard „FOXhome“ legt FOXhome selbst an, wenn es noch keins mit FOXhome-Karten gibt."
       },
       "reconfigure": {
         "title": "FOXhome ändern",

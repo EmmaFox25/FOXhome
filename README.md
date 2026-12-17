@@ -54,8 +54,10 @@ Dann: Einstellungen > Geräte & Dienste > „Integration hinzufügen“ > FOXhom
 
 ## Dashboard
 
-`dashboard/vorlage.yaml` ist die Vorlage für das Dashboard: fünf Ansichten mit je einer FOXhome-Karte, alles Persönliche (Logos,
-Bilder, Titel, Preise) als Kommentar zum Ausfüllen. Wie man sie anlegt, steht oben in der Datei.
+FOXhome legt das Dashboard „FOXhome“ selbst an, sobald es eingerichtet ist und Home Assistant läuft: fünf Ansichten mit je einer
+FOXhome-Karte, einmal, und nur wenn es noch keins mit FOXhome-Karten gibt und der Pfad frei ist. Ein vorhandenes Dashboard ändert es
+nie, ein gelöschtes legt es nicht wieder an. `dashboard/vorlage.yaml` ist dieselbe Vorlage zum Anlegen von Hand, alles Persönliche
+(Logos, Bilder, Titel, Preise) als Kommentar zum Ausfüllen. Wie man sie anlegt, steht oben in der Datei.
 
 ## Was FOXhome speichert und wohin es sich verbindet
 

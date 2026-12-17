@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up FOXhome",
-        "description": "FOXhome brings together grid, solar, storage, wallbox and household appliances and records quarter hours and status changes in /config/.storage/foxhome.db. After adding it, enter what the home has once under “Reconfigure” (phones, grid meter, prices) and add storages, the wallbox and appliances as parts. FOXhome only switches what is entered there."
+        "description": "FOXhome brings together grid, solar, storage, wallbox and household appliances and records quarter hours and status changes in /config/.storage/foxhome.db. After adding it, enter what the home has once under “Reconfigure” (phones, grid meter, prices) and add storages, the wallbox and appliances as parts. FOXhome only switches what is entered there. FOXhome creates the “FOXhome” dashboard itself if there is none with FOXhome cards yet."
       },
       "reconfigure": {
         "title": "Change FOXhome",

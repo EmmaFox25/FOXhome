@@ -1,5 +1,8 @@
 # FOXhome: Vorlage für das Dashboard eines neuen Haushalts
 #
+# Seit 0.22.0 legt FOXhome dieses Dashboard selbst an (ohne die Kommentare), wenn es noch keins mit FOXhome-Karten gibt und der Pfad
+# frei ist; die Vorlage ist für das Anlegen von Hand und für die wahlweisen Einstellungen unten.
+#
 # Anlegen: Einstellungen > Dashboards > „Dashboard hinzufügen“ > „Neues Dashboard von Grund auf“, Pfad foxhome-dashboard (bei einem
 # anderen Pfad unten bei jeder Karte „dashboard“ anpassen). Dann im Dashboard „Bearbeiten“ > Menü > „Raw-Konfigurationseditor“, den
 # Inhalt durch diese Datei ersetzen und speichern. Eine Ressource braucht es nicht: FOXhome liefert die Karten selbst aus.

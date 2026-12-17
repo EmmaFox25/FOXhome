@@ -103,11 +103,17 @@ auf der Seite FOXdev dieselben drei Knöpfe:
 
 ## 7. Dashboard
 
-Die Vorlage `dashboard/vorlage.yaml` hat fünf Ansichten mit je einer FOXhome-Karte. Anlegen: Einstellungen > Dashboards > „Dashboard
-hinzufügen“ > „Neues Dashboard von Grund auf“, Pfad `foxhome-dashboard` (bei einem anderen Pfad in der Vorlage bei jeder Karte
-`dashboard` anpassen). Dann im Dashboard „Bearbeiten“ > Menü > „Raw-Konfigurationseditor“,
-den Inhalt durch die Vorlage ersetzen und speichern. Zeilen mit `#` vor dem Schlüssel sind wahlweise: Raute weg, Wert eintragen. Eigene
-Logos und Bilder kommen nach `/config/www/foxhome`, die Karte findet sie mit `logo_basis: /local/foxhome/`.
+Seit 0.22.0 legt FOXhome das Dashboard selbst an: Sobald FOXhome eingerichtet ist und Home Assistant läuft (nach einem Update nach dem
+Neustart), steht „FOXhome“ in der Seitenleiste, unter dem Pfad des Dashboards aus „Neu konfigurieren“ (ohne ihn `foxhome-dashboard`),
+mit den fünf Ansichten der Vorlage. Es gehört dann dem Haushalt wie jedes andere: ändern, umbenennen oder löschen unter Einstellungen >
+Dashboards. FOXhome legt es nur einmal an, ein gelöschtes bleibt gelöscht. Trägt schon ein Dashboard FOXhome-Karten oder ist der Pfad
+belegt, legt FOXhome keins an und ändert nichts; das Log nennt den Grund.
+
+Von Hand geht es mit der Vorlage `dashboard/vorlage.yaml` (fünf Ansichten mit je einer FOXhome-Karte). Anlegen: Einstellungen >
+Dashboards > „Dashboard hinzufügen“ > „Neues Dashboard von Grund auf“, Pfad `foxhome-dashboard` (bei einem anderen Pfad in der Vorlage
+bei jeder Karte `dashboard` anpassen). Dann im Dashboard „Bearbeiten“ > Menü > „Raw-Konfigurationseditor“, den Inhalt durch die Vorlage
+ersetzen und speichern. Zeilen mit `#` vor dem Schlüssel sind wahlweise: Raute weg, Wert eintragen. Eigene Logos und Bilder kommen nach
+`/config/www/foxhome`, die Karte findet sie mit `logo_basis: /local/foxhome/`.
 
 ## 8. Externe Dienste
 
