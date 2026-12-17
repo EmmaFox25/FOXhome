@@ -1434,8 +1434,9 @@ ordner_speicher = os.path.join(ib.ordner, ".storage")
 check("UB80 ohne Ladestation in HA (bis Stufe 2d, Schritt 8 auch mit 'Box stellen uebernehmen' aus, vor 2d der Standard): nur die "
       "Plattform sensor (seit Schritt 8 dazu switch und number der Geraete, die immer FOXhomes sind), keine der sechs Entitaeten, keine eigene Box, keine Verriegelung, kein Stellbuch, kein Speicher, kein Aufruf "
       "von 3b, keine Wache (bis Schritt 8 dazu: der Box-Schatten ohne Uebernahme); seit Stufe 5c1 dazu die Plattformen der Einstellungen "
-      "des Autos, seit 5c2a device_tracker (der Parkplatz)",
-      ib.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "time", "text", "select", "button", "device_tracker"]
+      "des Autos, seit 5c2a device_tracker (der Parkplatz); seit 0.21.0 select mit den Geraeten (die Wahl der Ueberschussgeraete) gleich "
+      "nach number",
+      ib.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "select", "time", "text", "button", "device_tracker"]
       and ib.system.box_eigen is None
       and not [x for x in ib.hass.entitaeten if type(x).__name__ in BOX_KLASSEN] and ib.aus.verriegelung is None
       and ib.aus.stellbuch is None and ib.aus.elli is None and SPEICHER not in A.SPEICHER and SPEICHER not in A.AUSSTEHEND

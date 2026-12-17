@@ -7,6 +7,8 @@ der Box (elli.py). Nicht verfuegbar, solange die Verriegelung von FOXhomes Box z
 
 Seit Stufe 5c1 der Gliederung (12.12.2026): mit dem Auto der Lademodus am Geraet FOXcar (offen, sofort, abfahrt, nicht;
 foxcar_einstellungen.py). Eine Wahl hier ist eine Wahl wie vorher am Helfer (3a, laden_eigen.py).
+
+Seit 0.21.0 (17.12.2026): je Ueberschussgeraet (Waermepumpe, Heizung) die Wahl aus, an oder Ueberschuss (ueberschuss_eigen.py).
 """
 
 from __future__ import annotations
@@ -27,6 +29,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     e = einstellungen_von(entry)
     if e is not None:  # Stufe 5c1: der Lademodus
         entitaeten += [EinstellungLademodus(e, entry.entry_id, k) for k in schluessel(SELECT)]
+    from .ueberschuss_eigen import auswahlen
+
+    entitaeten += auswahlen(getattr(entry.runtime_data, "ueberschuss", None), entry.entry_id)  # seit 0.21.0
     if entitaeten:
         teile.hinzufuegen(entry, async_add_entities, entitaeten)  # Stufe 4c: je Teil
 

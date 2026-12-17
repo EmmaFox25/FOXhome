@@ -193,9 +193,12 @@ check("T12 Diagnose genau das Lesesystem (bis Stufe 2c auch die 11 Schatten), Ko
 # ---------------------------------------------------------------------------------------------------------------------- E
 ue = {s: UEBERSETZUNG[s]["entity"] for s in ("de", "en")}
 schluessel = {s: {(p, k) for p, d in ue[s].items() for k in d} for s in ue}
-check("T13 die Uebersetzungen der FOXdev-Entitaeten ohne 'FOXdev' und ohne Platzhalter, deutsch und englisch fuer dieselben Schluessel",
+check("T13 die Uebersetzungen der FOXdev-Entitaeten ohne 'FOXdev' und ohne Platzhalter, deutsch und englisch fuer dieselben Schluessel; "
+      "seit 0.21.0 dazu je Ueberschussgeraet die Wahl und fuenf Werte (tests/test_ueberschuss.py)",
       schluessel["de"] == schluessel["en"] == {("sensor", "status"), ("switch", "hauptschalter"), ("number", "suchfenster"),
-                                                ("number", "zyklusdauer")}
+                                                ("number", "zyklusdauer"), ("select", "betrieb"), ("number", "bedarf"),
+                                                ("number", "an_nach"), ("number", "aus_nach"), ("number", "mindestlauf"),
+                                                ("number", "mindestpause")}
       and not [d["name"] for s in ue for p in ue[s].values() for d in p.values() if "FOXdev" in d["name"] or "{" in d["name"]],
       ue)
 check("T14 englisch: 'FOXdev Main switch', 'FOXdev Spülmaschine Cycle duration' (das Geraet bleibt, wie es heisst)",

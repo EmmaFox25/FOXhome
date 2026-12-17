@@ -108,6 +108,7 @@ TEILE_DES_LESESYSTEMS = (
     ("anzeige", "schatten"), ("meldungen", "meldungen"), ("laden", "laden"), ("fahrtenbuch", "fahrtenbuch"), ("box", "box_eigen"),
     ("pv_rechnung", "pv"), ("prognose", "prognose"), ("haus_speicher", "haus_speicher"), ("verlauf", "verlauf"),
     ("geraete", "geraete_eigen"), ("geraete_meldungen", "geraete_meldungen"), ("zugangsprobe", "zugang_pruefen"),
+    ("ueberschuss", "ueberschuss"),  # seit 0.21.0: die Ueberschussgeraete (Waermepumpe, Heizung)
 )
 
 

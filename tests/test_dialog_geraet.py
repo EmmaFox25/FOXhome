@@ -116,7 +116,7 @@ def eintrag(minor, teile=(), version=1, entry_id=None):
     return e
 
 
-KLASSEN = list(KG.KLASSEN)
+KLASSEN = [*KG.KLASSEN, "heat_pump"]  # die drei, die FOXdev plant, seit 0.21.0 dazu das Ueberschussgeraet (tests/test_ueberschuss.py)
 A_, B_, C_ = "switch.dose_a", "switch.dose_b", "switch.dose_c"
 GUT = {E.GERAET_NAME: " Spülmaschine ", E.GERAET_KLASSE: "dishwasher", E.GERAET_DOSE: C_, E.GERAET_LEISTUNG: "sensor.dose_c_leistung"}
 ANDERE = [teil(A_, "Waschmaschine"), teil(B_, "Trockner", "dryer"), E.Teil(E.AUTO, "auto", "Spülmaschine", {E.GERAET_DOSE: C_})]

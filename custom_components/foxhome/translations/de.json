@@ -68,7 +68,7 @@
       "step": {
         "user": {
           "title": "Gerät hinzufügen",
-          "description": "Ein Haushaltsgerät an einer schaltbaren Steckdose mit Leistungsmesser. FOXdev startet es, wenn der Strom günstig ist, und meldet, wenn es fertig ist. Daraus entsteht das Gerät „FOXdev <Name>“.",
+          "description": "Ein Haushaltsgerät an einer schaltbaren Steckdose mit Leistungsmesser. FOXdev startet es, wenn der Strom günstig ist, und meldet, wenn es fertig ist. Daraus entsteht das Gerät „FOXdev <Name>“. Eine Wärmepumpe oder Heizung schaltet FOXdev nach der Wahl Aus, An oder Überschuss; der Leistungsmesser ist dann frei.",
           "data": {
             "name": "Name",
             "klasse": "Klasse",
@@ -77,9 +77,9 @@
           },
           "data_description": {
             "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
-            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
+            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt. Eine Wärmepumpe oder Heizung startet FOXdev nicht nach Programmen, sondern nach der Wahl am Gerät.",
             "dose": "Der Schalter der Steckdose. Zieht das Gerät später um, lässt sie sich unter „Gerät ändern“ ändern.",
-            "leistung": "Die Leistung an der Steckdose, in W oder kW."
+            "leistung": "Die Leistung an der Steckdose, in W oder kW. Bei einer Wärmepumpe oder Heizung frei: mit ihm lernt FOXdev, wie viel sie braucht."
           }
         },
         "reconfigure": {
@@ -93,9 +93,9 @@
           },
           "data_description": {
             "name": "So heißt das Gerät in FOXdev und in den Meldungen.",
-            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt.",
+            "klasse": "Danach richtet sich, wann FOXdev das Gerät startet und woran es das Ende erkennt. Eine Wärmepumpe oder Heizung startet FOXdev nicht nach Programmen, sondern nach der Wahl am Gerät.",
             "dose": "Der Schalter der Steckdose, an der das Gerät jetzt hängt.",
-            "leistung": "Die Leistung an der Steckdose, in W oder kW."
+            "leistung": "Die Leistung an der Steckdose, in W oder kW. Bei einer Wärmepumpe oder Heizung frei: mit ihm lernt FOXdev, wie viel sie braucht."
           }
         }
       },
@@ -560,6 +560,31 @@
       },
       "zyklusdauer": {
         "name": "Zyklusdauer"
+      },
+      "bedarf": {
+        "name": "Bedarf"
+      },
+      "an_nach": {
+        "name": "Einschalten nach"
+      },
+      "aus_nach": {
+        "name": "Ausschalten nach"
+      },
+      "mindestlauf": {
+        "name": "Mindestlaufzeit"
+      },
+      "mindestpause": {
+        "name": "Mindestpause"
+      }
+    },
+    "select": {
+      "betrieb": {
+        "name": "Betrieb",
+        "state": {
+          "aus": "Aus",
+          "an": "An",
+          "ueberschuss": "Überschuss"
+        }
       }
     }
   },
@@ -822,7 +847,8 @@
       "options": {
         "washer": "Waschmaschine",
         "dryer": "Trockner",
-        "dishwasher": "Spülmaschine"
+        "dishwasher": "Spülmaschine",
+        "heat_pump": "Wärmepumpe / Heizung"
       }
     }
   }

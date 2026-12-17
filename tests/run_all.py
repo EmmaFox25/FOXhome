@@ -28,7 +28,7 @@ ERWARTETE_SUITEN = [
     "test_riegel.py", "test_schatten.py", "test_schatten_geraete_meldungen.py", "test_schatten_meldungen.py",
     "test_speicher_eigenschaften.py", "test_teile.py", "test_teileliste.py", "test_uebernahme.py", "test_uebernahme_box.py",
     "test_uebernahme_fahrtenbuch.py", "test_uebernahme_geraete.py", "test_uebernahme_laden.py", "test_uebernahme_quellen.py",
-    "test_verlauf.py", "test_verlauf_uebernahme.py", "test_zutritte.py"]
+    "test_ueberschuss.py", "test_verlauf.py", "test_verlauf_uebernahme.py", "test_zutritte.py"]
 # Der Boden: die Zahl der Zusicherungen bei der ersten Ausfuhr (Stufe 6c). Er wird nur angehoben.
 # Stufe 6d (12.12.2026): dazu tests/test_dashboard_vorlage.py (6, mit dem oeffentlichen README) = 1749.
 # Stufe 6g (15.12.2026): dazu tests/test_dialog_sonne.py (17) und Teil I von tests/test_prognose_uebernahme.py (10) = 1776.
@@ -47,7 +47,9 @@ ERWARTETE_SUITEN = [
 # ihr (die Suite prueft ihre Zahl selbst) und bleibt 1894.
 # 17.12.2026 (FOXhome ohne anlage.py und ohne Probe, wie bei jedem, der es einbaut; dort warf der Start der Meldungen der Geraete bei
 # jedem Start von HA): tests/test_ohne_anlage.py (3, neu) = 1897.
-MINDEST_ZUSICHERUNGEN = 1897
+# 17.12.2026 (0.21.0, Ueberschussgeraete von FOXdev: Waermepumpe oder Heizung von Hand an oder aus oder mit dem Ueberschuss):
+# tests/test_ueberschuss.py (37, neu) = 1934.
+MINDEST_ZUSICHERUNGEN = 1934
 
 
 def main() -> int:

@@ -65,6 +65,7 @@ from types import MappingProxyType
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Tuple
 
 from . import speicher_eigenschaften as SE
+from .ueberschuss import KLASSE as UEBERSCHUSS_KLASSE
 
 # Die Arten der Teile (ab 4c die subentry_type der Untereintraege)
 SONNE = "sonne"
@@ -543,7 +544,10 @@ def geraet_pruefen(eingabe: Mapping[str, Any], andere: Iterable[Teil], klassen: 
         fehler[GERAET_DOSE] = "keine_dose"
     elif any(t.daten.get(GERAET_DOSE) == dose for t in geraete):
         fehler[GERAET_DOSE] = "dose_vergeben"
-    if not _in(eingabe.get(GERAET_LEISTUNG), "sensor"):
+    # Seit 0.21.0: ein Ueberschussgeraet (Waermepumpe, Heizung) schaltet FOXdev nach der Wahl, nicht nach Programmen; sein
+    # Leistungsmesser ist frei (mit ihm lernt es den Bedarf). Ist einer genannt, muss er ein Sensor sein.
+    leistung = eingabe.get(GERAET_LEISTUNG)
+    if not _in(leistung, "sensor") and (eingabe.get(GERAET_KLASSE) != UEBERSCHUSS_KLASSE or leistung not in (None, "")):
         fehler[GERAET_LEISTUNG] = "keine_leistung"
     if eingabe.get(GERAET_KLASSE) not in set(klassen):
         fehler[GERAET_KLASSE] = "keine_klasse"
@@ -556,8 +560,10 @@ def geraet_teil(eingabe: Mapping[str, Any], andere: Iterable[Teil] = ()) -> Teil
     Leistungsmesser und Klasse. Beim Aendern zaehlen nur Titel und Daten: die Kennung des Untereintrags bleibt, auch mit einer anderen
     Dose."""
     dose = str(eingabe[GERAET_DOSE])
-    return Teil(GERAET, geraet_kennung(geraet_schluessel_neu(dose, andere)), str(eingabe[GERAET_NAME]).strip(),
-                {GERAET_DOSE: dose, GERAET_LEISTUNG: str(eingabe[GERAET_LEISTUNG]), GERAET_KLASSE: str(eingabe[GERAET_KLASSE])})
+    daten = {GERAET_DOSE: dose, GERAET_LEISTUNG: str(eingabe.get(GERAET_LEISTUNG) or ""), GERAET_KLASSE: str(eingabe[GERAET_KLASSE])}
+    if not daten[GERAET_LEISTUNG]:
+        del daten[GERAET_LEISTUNG]  # seit 0.21.0: ein Ueberschussgeraet ohne Leistungsmesser
+    return Teil(GERAET, geraet_kennung(geraet_schluessel_neu(dose, andere)), str(eingabe[GERAET_NAME]).strip(), daten)
 
 
 def liste_aus_geraeten(geraete: Iterable[Teil], liste: Any) -> List[Dict[str, Any]]:

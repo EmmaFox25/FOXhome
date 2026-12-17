@@ -14,7 +14,7 @@ import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROBE = os.path.join(HIER, "karte_probe", "rechnen.mjs")
-MINDEST = 42  # Pruefungen der Probe am 17.12.2026 (0.20.5, KP13 Waesche); weniger heisst, dass Pruefungen verloren gingen
+MINDEST = 45  # Pruefungen der Probe am 17.12.2026 (0.21.0, KP14 Ueberschussgeraete; 0.20.5 KP13 Waesche); weniger heisst, dass Pruefungen verloren gingen
 
 
 def main() -> int:

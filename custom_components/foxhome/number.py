@@ -33,6 +33,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
         entitaeten += foxdev_zahlen(geraete, entry.entry_id)
         geraete.neue_entitaeten = async_add_entities
+        from .ueberschuss_eigen import zahlen
+
+        entitaeten += zahlen(getattr(entry.runtime_data, "ueberschuss", None), entry.entry_id)  # seit 0.21.0: je Ueberschussgeraet
     e = einstellungen_von(entry)
     if e is not None:  # Stufe 5c1: die Zahlen der Einstellungen des Autos
         entitaeten += [EinstellungZahl(e, entry.entry_id, k) for k in schluessel(NUMBER)]

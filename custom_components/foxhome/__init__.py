@@ -53,6 +53,7 @@ from .elli import ElliSchnittstelle
 from .fahrtenbuch_eigen import EigenesFahrtenbuch
 from .foxcar_einstellungen import ERZEUGER as EINSTELLUNGEN, FoxcarEinstellungen
 from .geraete_eigen import EigeneGeraete, EigeneMeldungen, liste_laden, projektion_aus, rumpfe
+from .ueberschuss_eigen import Ueberschuss
 from .katalog import katalog
 from .laden_eigen import EigenesLaden
 from .quellen_dienste import lesende_dienste
@@ -121,6 +122,7 @@ class Lesesystem:
         self.ausfuehrer: Ausfuehrer | None = None
         self.box_eigen: EigeneBox | None = None  # Teil 5 (3b): nur mit "Box stellen uebernehmen"
         self.geraete_eigen: EigeneGeraete | None = None  # Baustein 5: nur mit "Geraete uebernehmen" (und bereit)
+        self.ueberschuss: Ueberschuss | None = None  # seit 0.21.0 die Ueberschussgeraete (Waermepumpe, Heizung), nur mit FOXdev
         self.zugang_pruefen = None  # Zugangsprobe der Box (box_zugang.py): nur mit eingetragenem Box-Zugang
         self.plattformen: list = list(PLATTFORMEN)
         self.eintrag: dict | None = None  # Stufe 4c: Version des Eintrags und Untereintraege je Art (migration.zusammenfassung)
@@ -357,6 +359,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Baustein 5 uebernommen: die Entitaeten von FOXdev und die sieben Dienste von FOXplugs unter foxhome (V13-Ausnahme wie 6d)
         system.geraete_eigen = eigen_5
         entry.async_on_unload(geraete_dienste_anmelden(hass, rumpfe(eigen_5)))
+        try:
+            # seit 0.21.0: die Ueberschussgeraete (Klasse Waermepumpe / Heizung) schaltet FOXdev nach der Wahl (ueberschuss_eigen.py)
+            ueberschuss = Ueberschuss(hass, system.ausfuehrer, eigen_5, katalog=lambda: system.katalog)
+            await ueberschuss.vorbereiten()
+            for abmelden in ueberschuss.anmelden():
+                entry.async_on_unload(abmelden)
+            system.ueberschuss = eigen_5.ueberschuss = ueberschuss
+        except Exception:  # noqa: BLE001 - die Ueberschussgeraete duerfen FOXdev und die Einrichtung nicht mitnehmen
+            _LOGGER.exception("FOXhome: die Ueberschussgeraete starten nicht")
     try:
         # Baustein 6 uebernommen: FOXhome fuehrt den Verlauf selbst (eigene Lesung um :10, einmal die Uebergabe aus FOXcores Datei),
         # mit FOXhomes eigener Prognose (6b, prognose_quelle). Seit Stufe 2d, Schritt 8 nur dieser Weg (bis dahin mit
@@ -508,7 +519,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await entry.runtime_data.einstellungen.abschluss()
         if box is not None:  # Teil 5 (3b): nichts mehr stellen, der Speicher der Box
             await box.abschluss()
-        for teil in (entry.runtime_data.geraete, entry.runtime_data.geraete_meldungen):  # Baustein 5: die Speicher von 5a und 5b
+        for teil in (entry.runtime_data.geraete, entry.runtime_data.geraete_meldungen,  # Baustein 5: die Speicher von 5a und 5b
+                     entry.runtime_data.ueberschuss):  # seit 0.21.0: der Speicher der Ueberschussgeraete
             if teil is not None:
                 await teil.abschluss()
         teile.zentrale_vergessen(entry.entry_id)

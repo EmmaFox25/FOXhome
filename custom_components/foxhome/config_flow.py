@@ -93,8 +93,12 @@ from .const import DOMAIN, ELLI_ADRESSE, ELLI_BENUTZER, ELLI_PASSWORT, RUECKFALL
 from .kern import einrichtung as E
 from .kern import speicher_eigenschaften as SE
 from .kern.geraete import KLASSEN
+from .kern.ueberschuss import KLASSE as UEBERSCHUSS_KLASSE
 from .uebernahme import rueckfall_ziel
 from .verlauf_quellen import PREIS_ROLLEN
+
+# Die Klassen des Dialogs "Geraet": die drei, die FOXdev plant, und seit 0.21.0 das Ueberschussgeraet (Waermepumpe, Heizung)
+GERAETE_KLASSEN = [*KLASSEN, UEBERSCHUSS_KLASSE]
 
 TEXTE = (ELLI_ADRESSE, ELLI_BENUTZER)  # Teil 5: Adresse und Benutzer der Box (Text, mit dem gespeicherten Stand voreingestellt)
 
@@ -382,13 +386,15 @@ class FoxhomeOptionsFlow(config_entries.OptionsFlow):
 # Stufe 4d, zweiter Teil: der Dialog "Geraet" (ein Untereintrag je Haushaltsgeraet, "FOXdev <Name>")
 # ------------------------------------------------------------------------------------------------------------------------------------
 def geraet_schema() -> vol.Schema:
-    """Die Felder des Dialogs "Geraet": Name, Klasse, Steckdose, Leistungsmesser (seit 4e, drittem Teil, auch beim Aendern die Dose)."""
+    """Die Felder des Dialogs "Geraet": Name, Klasse, Steckdose, Leistungsmesser (seit 4e, drittem Teil, auch beim Aendern die Dose).
+    Seit 0.21.0 ist der Leistungsmesser im Formular frei: Pflicht bleibt er fuer die drei Klassen, die FOXdev plant (geraet_pruefen)."""
     return vol.Schema({
         vol.Required(E.GERAET_NAME): TextSelector(TextSelectorConfig()),
-        vol.Required(E.GERAET_KLASSE): SelectSelector(SelectSelectorConfig(options=list(KLASSEN), translation_key=E.GERAET_KLASSE,
+        vol.Required(E.GERAET_KLASSE): SelectSelector(SelectSelectorConfig(options=list(GERAETE_KLASSEN),
+                                                                           translation_key=E.GERAET_KLASSE,
                                                                            mode=SelectSelectorMode.DROPDOWN)),
         vol.Required(E.GERAET_DOSE): EntitySelector(EntitySelectorConfig(domain="switch")),
-        vol.Required(E.GERAET_LEISTUNG): EntitySelector(EntitySelectorConfig(domain="sensor")),
+        vol.Optional(E.GERAET_LEISTUNG): EntitySelector(EntitySelectorConfig(domain="sensor")),
     })
 
 
@@ -407,7 +413,7 @@ class GeraetDialog(config_entries.ConfigSubentryFlow):
             return self.async_abort(reason="nicht_bereit")
         fehler: dict = {}
         if user_input is not None:
-            fehler = E.geraet_pruefen(user_input, _geraete(entry), KLASSEN)
+            fehler = E.geraet_pruefen(user_input, _geraete(entry), GERAETE_KLASSEN)
             if not fehler:
                 # Stufe 4e: der Schluessel ist die Dose, ausser ein anderes Geraet traegt sie schon als seinen (es zog von ihr weg)
                 t = E.geraet_teil(user_input, _geraete(entry))
@@ -421,12 +427,15 @@ class GeraetDialog(config_entries.ConfigSubentryFlow):
             return self.async_abort(reason="nicht_bereit")
         fehler: dict = {}
         if user_input is not None:
-            fehler = E.geraet_pruefen(user_input, _geraete(entry, ausser=u.subentry_id), KLASSEN)
+            fehler = E.geraet_pruefen(user_input, _geraete(entry, ausser=u.subentry_id), GERAETE_KLASSEN)
             if not fehler:
                 # Stufe 4e: nur Titel und Daten; die Kennung des Untereintrags (und mit ihr der Schluessel, nach dem FOXdev lernt)
-                # bleibt, auch mit einer anderen Dose
+                # bleibt, auch mit einer anderen Dose. Seit 0.21.0 faellt ein geleerter Leistungsmesser (Ueberschussgeraet) heraus.
                 t = E.geraet_teil(user_input)
-                return self.async_update_and_abort(entry, u, title=t.titel, data={**dict(u.data), **dict(t.daten)})
+                daten = {**dict(u.data), **dict(t.daten)}
+                if E.GERAET_LEISTUNG not in t.daten:
+                    daten.pop(E.GERAET_LEISTUNG, None)
+                return self.async_update_and_abort(entry, u, title=t.titel, data=daten)
         vorschlag = user_input if user_input is not None else {E.GERAET_NAME: u.title, E.GERAET_KLASSE: u.data.get(E.GERAET_KLASSE),
                                                                E.GERAET_DOSE: u.data.get(E.GERAET_DOSE),
                                                                E.GERAET_LEISTUNG: u.data.get(E.GERAET_LEISTUNG)}

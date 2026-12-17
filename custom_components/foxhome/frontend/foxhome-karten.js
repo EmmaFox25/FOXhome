@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.20.5";
+export const VERSION = "0.21.0";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -341,6 +341,50 @@ export function mitUmladen(liste, roh) {
     const lage = e && typeof e === "object" && e.lage && typeof e.lage === "object" ? e.lage : {};
     return g && g.zustand === "startet" && ms(lage.umladen_bis) !== null ? { ...g, zustand: "umladen" } : g;
   });
+}
+
+// Die Ueberschussgeraete von FOXdev (seit 0.21.0; Betreiber 17.12.2026: eine Waermepumpe oder Heizung an einer Dose, von Hand an oder aus,
+// oder an, sobald genug eingespeist wird). Der Status von FOXdev nennt sie im Attribut ueberschuss (Schluessel, Name, Auswahl, Dose); was
+// gilt, steht an der Auswahl (select, ueberschuss_eigen.py): ihr Zustand ist die Wahl, die Attribute sagen ist_an, grund, text, bis,
+// bedarf_w und an_seit. Eine Auswahl, die HA nicht kennt, faellt weg; eine ohne gueltige Wahl (nicht verfuegbar) bleibt, ohne Wahl.
+export const UEBERSCHUSS_WAHLEN = [["aus", "Aus"], ["an", "An"], ["ueberschuss", "Überschuss"]];
+export function ueberschussGeraete(hass, katalog) {
+  const states = hass && hass.states && typeof hass.states === "object" ? hass.states : {};
+  const g = Array.isArray(katalog) ? katalog.find((x) => x && x.art === "geraete") : null;
+  const st = g ? states[g.entity_id] : null;
+  const liste = st && st.attributes && Array.isArray(st.attributes.ueberschuss) ? st.attributes.ueberschuss : [];
+  const aus = [];
+  for (const e of liste) {
+    const id = e && typeof e === "object" ? text(e.auswahl) : null;
+    const sel = id && id.startsWith("select.") ? states[id] : null;
+    if (!sel || aus.some((x) => x.auswahl === id)) continue;
+    const a = sel.attributes && typeof sel.attributes === "object" ? sel.attributes : {};
+    const optionen = Array.isArray(a.options) ? a.options.map(String) : UEBERSCHUSS_WAHLEN.map(([w]) => w);
+    const wahl = UEBERSCHUSS_WAHLEN.some(([w]) => w === sel.state) && optionen.includes(sel.state) ? sel.state : null;
+    aus.push({ kennung: text(e.device_key) || id, name: text(e.name) || text(e.device_key) || id, auswahl: id, wahl, optionen,
+      istAn: a.ist_an === true ? true : a.ist_an === false ? false : null, grund: text(a.grund) || "", satz: text(a.text) || "",
+      bis: ms(a.bis), anSeit: ms(a.an_seit), bedarf: rohZahl(a.bedarf_w) });
+  }
+  return aus;
+}
+
+// Die Zeile unter dem Namen: ob es laeuft (seit wann, in der Ortszeit der Anlage) und warum. Die Wahl An oder Aus braucht keinen Grund (der
+// gedrueckte Knopf sagt sie); Mindestlauf und Pause mit ihrem Ende, das Warten mit dem Bedarf, sonst der Text von FOXdev. Ein neues Geraet
+// hat bis zum ersten Blick auf seinen Schalter keine Wahl; ist der nicht erreichbar, sagt die Zeile das.
+export function ueberschussZeile(g, zone) {
+  if (g && g.grund === "nicht_erreichbar") return "Schalter nicht erreichbar";
+  if (!g || !g.wahl) return "nicht verfügbar";
+  if (g.istAn === null) return "Schalter nicht erreichbar";
+  const uhr = (x) => zeitText(zone, x, false);
+  const zustand = g.istAn ? (g.anSeit !== null ? `läuft seit ${uhr(g.anSeit)}` : "läuft") : "aus";
+  const eigen = {
+    wahl_an: "", wahl_aus: "",
+    mindestlauf: g.bis !== null ? `Mindestlauf bis ${uhr(g.bis)}` : "Mindestlauf",
+    pause: g.bis !== null ? `Pause bis ${uhr(g.bis)}` : "Pause",
+    zu_wenig: g.bedarf !== null && g.bedarf > 0 ? `wartet auf ${leistung(g.bedarf)} Überschuss` : "wartet auf Überschuss",
+  };
+  const satz = Object.prototype.hasOwnProperty.call(eigen, g.grund) ? eigen[g.grund] : g.satz;
+  return satz ? `${zustand} · ${satz}` : zustand;
 }
 
 // Eine Tagesprognose der Quelle mit Stunden und Dachflaechen (FOXcore: Attribute "hours" und "surfaces"). Nur Anzeige.
@@ -1931,6 +1975,13 @@ ha-card.fh.wand { zoom: var(--wand-zoom); }
 /* Am Wandtablet in der ersten Spalte (seit 0.20.5): knapper, ohne Kopf und ohne die Symbole der Schritte, wie die Laufkarten dort; der
    Titel des Ablaufs (Waschmaschine -> Trockner) sagt, worum es geht. In voller Groesse war die Kachel dort 225 bis 246 px hoch, die Seite
    mit einer Laufkarte darunter 1099 und 1120 von 1050 px (Pruefstand heute/seite@1680 Wand, 17.12.2026). */
+/* Die Kachel Ueberschuss (seit 0.21.0): je Geraet eine Leiste wie die Heizung in der Kachel Raum; die Zeile bricht um, statt abgeschnitten
+   zu werden, die drei Knoepfe gehen bei wenig Platz unter den Namen. */
+.ueberschusskachel { margin-bottom: 12px; }
+.uegeraet .rhname small { white-space: normal; line-height: 1.3; }
+.uegeraet .rhmodi { flex: 1 1 230px; }
+.uegeraet .rhmodi .rhknopf { flex: 1 1 auto; padding: 0 6px; }
+.laufspalte .ueberschusskachel { margin-bottom: 8px; padding: 8px 10px; }
 .laufspalte .waeschekachel { margin-bottom: 8px; padding: 8px 10px; }
 .laufspalte .waeschekachel > .kkopf { display: none; }
 .laufspalte .ablauf { padding: 0; gap: 4px; border: 0; background: none; }
@@ -7793,14 +7844,30 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   }
 
   // Seit 0.18.74 der Knopf "Programme pflegen" in der Kachel Plan: er oeffnet die Programmpflege (Abschnitt PROGRAMMPFLEGE). Auch das
-  // Oeffnen ruft keinen Dienst.
+  // Oeffnen ruft keinen Dienst. Seit 0.21.0 die Knoepfe der Ueberschussgeraete: sie waehlen sofort (_ueberschussWahl).
   _klick(ereignis) {
-    const knopf = ereignis.target && ereignis.target.closest ? ereignis.target.closest('button[data-anzeige="programme"]') : null;
+    const knopf = ereignis.target && ereignis.target.closest
+      ? ereignis.target.closest('button[data-anzeige="programme"], button[data-anzeige="ueberschuss"]') : null;
     if (!knopf) {
       super._klick(ereignis);
       return;
     }
-    if (!this._klickGeschluckt()) this._popup = FoxhomePflegePopup.oeffnen(this, knopf);
+    if (this._klickGeschluckt()) return;
+    if (knopf.dataset.anzeige === "ueberschuss") this._ueberschussWahl(knopf.dataset.wert || "");
+    else this._popup = FoxhomePflegePopup.oeffnen(this, knopf);
+  }
+
+  // Ein Tipp auf einen Knopf eines Ueberschussgeraets: die Wahl sofort an seine Auswahl (select.select_option), wie ein Modus der Heizung in
+  // der Kachel Raum. Nur eine Wahl, die die Auswahl anbietet und die nicht schon gilt, und nur, solange kein anderer Befehl laeuft
+  // (_feldRufen); was gilt, liest es am Zustand von jetzt, nicht am gezeichneten Knopf.
+  _ueberschussWahl(wert) {
+    const i = wert.lastIndexOf("|");
+    const id = i > 0 ? wert.slice(0, i) : "", wahl = wert.slice(i + 1);
+    const statusId = statusIdVon(this._hass, this._config);
+    const katalog = this._hass ? katalogVon(this._hass, statusId, this._hass.states[statusId]) : null;
+    const g = ueberschussGeraete(this._hass, katalog).find((x) => x.auswahl === id);
+    if (!g || !g.wahl || g.wahl === wahl || !g.optionen.includes(wahl) || !UEBERSCHUSS_WAHLEN.some(([x]) => x === wahl)) return;
+    this._feldRufen("select", "select_option", { entity_id: id, option: wahl });
   }
 
   // Kernfakten fuer die Uebersicht: nur das Bild mit den laufenden und den geplanten Geraeten (26.10.).
@@ -7817,25 +7884,48 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   // unter dem Bild waere die Seite dort hoeher als der Bildschirm (im Pruefstand mit einem laufenden Geraet 1253 von 1050 px).
   // Seit 0.18.76 unter dem Verbrauch die Anzeigetafel (_tafelKachel), ueber die ganze Breite des Rasters.
   // Seit 0.20.5 steht am Wandtablet auch die Waesche in dieser Spalte, ueber dem, was laeuft: unter dem Bild ueber die ganze Breite war
-  // die Seite dort 1245 von 1050 px hoch (Pruefstand heute/seite@1680 Wand, 17.12.2026).
+  // die Seite dort 1245 von 1050 px hoch (Pruefstand heute/seite@1680 Wand, 17.12.2026). Seit 0.21.0 nach ihr die Ueberschussgeraete.
   _inhalt(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    if ((t.laeuft || t.waesche) && wandTablet() > 0) return `${t.held}<div class="raster drei"><div class="laufspalte">${t.waesche}${t.laeuft}</div>${t.plan}${t.verbrauch}${t.tafel}</div>`;
-    return `${t.held}${t.waesche}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    if ((t.laeuft || t.waesche || t.ueberschuss) && wandTablet() > 0) {
+      return `${t.held}<div class="raster drei"><div class="laufspalte">${t.waesche}${t.ueberschuss}${t.laeuft}</div>${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    }
+    return `${t.held}${t.waesche}${t.ueberschuss}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>`;
   }
 
   // An der Wand aus zwei iPads (seit 0.14.0): links das Bild mit den Geraeten (seit 0.18.9 darunter, was laeuft), rechts Plan und
   // Verbrauch heute, seit 0.18.76 darunter die Anzeigetafel.
   _teile(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    return { links: `${t.held}${t.waesche}${t.laeuft}`, rechts: `<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>` };
+    return { links: `${t.held}${t.waesche}${t.ueberschuss}${t.laeuft}`, rechts: `<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>` };
   }
 
   _stuecke(w, katalog, uhr) {
     const roh = rohGeraete(this._hass, katalog);
     const liste = mitUmladen(geraete(w), roh);
-    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), waesche: this._waescheKachel(liste, roh, uhr), laeuft: this._laeuftKarten(liste, roh, uhr),
+    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), waesche: this._waescheKachel(liste, roh, uhr),
+      ueberschuss: this._ueberschussKachel(katalog), laeuft: this._laeuftKarten(liste, roh, uhr),
       plan: this._planKachel(liste, roh, uhr), verbrauch: this._verbrauchKachel(liste, uhr), tafel: this._tafelKachel() };
+  }
+
+  // Die Ueberschussgeraete (seit 0.21.0, ueberschussGeraete): je Geraet eine Leiste wie die Heizung in der Kachel Raum (Symbol, Name, die
+  // Zeile, die Knoepfe Aus, An und Ueberschuss, der der Wahl von jetzt gedrueckt). Ein Tipp waehlt sofort (_ueberschussWahl); ein
+  // abgelehnter Befehl steht kurz an der Stelle der Zeile. Ohne Ueberschussgeraet keine Kachel.
+  _ueberschussKachel(katalog) {
+    const liste = ueberschussGeraete(this._hass, katalog);
+    if (!liste.length) return "";
+    const h = this._feldHinweis && Date.now() <= this._feldHinweis.bis ? this._feldHinweis : null;
+    const zeilen = liste.map((g) => {
+      const knoepfe = g.wahl ? UEBERSCHUSS_WAHLEN.filter(([x]) => g.optionen.includes(x)).map(([x, wort]) => `<button type="button" class="rhknopf"`
+        + ` data-anzeige="ueberschuss" data-wert="${schutz(`${g.auswahl}|${x}`)}" aria-pressed="${x === g.wahl}">${schutz(wort)}</button>`).join("") : "";
+      const zeile = h && h.wo === g.auswahl ? h.text : ueberschussZeile(g, this._zone);
+      return `<div class="raumheizung uegeraet${g.istAn ? " heizt" : ""}${this._sendet === g.auswahl ? " sendet" : ""}" data-ueberschuss="${schutz(g.kennung)}">`
+        + `<span class="gsymbol">${ic("flamme")}</span><div class="rhname"><b>${schutz(g.name)}</b><small>${schutz(zeile)}</small></div>`
+        + (knoepfe ? `<div class="rhmodi" role="group" aria-label="${schutz(`${g.name}: Betrieb`)}">${knoepfe}</div>` : "") + "</div>";
+    });
+    const laufen = liste.filter((g) => g.istAn).length;
+    const unter = laufen === 0 ? "an, wenn genug eingespeist wird" : laufen === 1 ? "1 läuft" : `${laufen} laufen`;
+    return `<div class="kachel ueberschusskachel">${this._kopf("flamme", "Überschuss", unter)}${zeilen.join("")}</div>`;
   }
 
   // Die Waesche (seit 0.20.5, Betreiber 17.12.2026): je Waschmaschine mit dem Wunsch "danach trocknen" der Ablauf Waschen -> Umladen ->

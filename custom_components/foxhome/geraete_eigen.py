@@ -95,6 +95,7 @@ from . import teile
 from .kern import einrichtung
 from .kern import geraete as K
 from .kern import geraete_meldungen as M
+from .kern import ueberschuss as U
 from .kern.geraete_sonne import NUR_ANZEIGE_ATTR
 from .kern.haus_speicher import GERAETE_FELDER, PROJEKTION_FELDER
 from .schatten import iso
@@ -273,6 +274,7 @@ class EigeneGeraete:
         # die Entitaeten von FOXdev (nach jedem Takt; sie schreiben nur bei Aenderung)
         self.entitaeten_zuhoerer: List[Callable[[], None]] = []
         self.neue_entitaeten: Optional[Callable[[list], Any]] = None  # die Plattform number: Zyklusdauer neuer Geraete
+        self.ueberschuss: Any = None  # seit 0.21.0 die Ueberschussgeraete (ueberschuss_eigen.Ueberschuss), setzt die Integration
         self.zyklus_bekannt: set = set()
         self.entry_id: str = ""
         self.zaehler: Dict[str, int] = {k: 0 for k in ZAEHLER_5A}
@@ -666,9 +668,10 @@ class EigeneGeraete:
 
     def _geraete_melden(self) -> None:
         """Seit Stufe 4b, drittem Teil: die Geraete der eigenen Geraeteliste an den Ausfuehrer, seine Freigaben fuer 5a und 5b folgen
-        ihr (bis dahin standen die vier Dosen der Anlage fest im Bestand). Nur die Eintraege, die der Kern fuehrt (gueltig, mit Klasse)."""
-        self.ausfuehrer.geraete_setzen(einrichtung.geraete_aus_liste(
-            K._parse_foxplugs_devices(K._foxplugs_config(self.eintrag).get("foxplugs_devices"))))
+        ihr (bis dahin standen die vier Dosen der Anlage fest im Bestand). Nur die Eintraege, die der Kern fuehrt (gueltig, mit Klasse),
+        und seit 0.21.0 die Ueberschussgeraete (Waermepumpe, Heizung; der Kern laesst sie liegen, ueberschuss_eigen.py schaltet sie)."""
+        roh = K._foxplugs_config(self.eintrag).get("foxplugs_devices")
+        self.ausfuehrer.geraete_setzen(einrichtung.geraete_aus_liste(K._parse_foxplugs_devices(roh) + U.geraete_aus_liste(roh)))
 
     def _takt_sofort(self) -> Optional[Dict[str, Any]]:
         """coordinator.async_refresh() und seine Daten (aus dem Arbeitsfaden eines Dienstes); None ohne Koordinator."""
@@ -929,7 +932,7 @@ class FoxdevStatus(FoxdevEntitaet, SensorEntity):
     Attribute, dieselben Namen; die Geraeteliste und die Einstellung der Geraete nicht im Recorder (wie bei FOXcore)."""
 
     _plattform = "sensor"
-    _unrecorded_attributes = frozenset({"devices", "foxplugs_devices"})
+    _unrecorded_attributes = frozenset({"devices", "foxplugs_devices", "ueberschuss"})
 
     def __init__(self, eigen: EigeneGeraete, entry_id: str) -> None:
         self._einrichten(eigen, entry_id, "status", "status", "mdi:washing-machine")
@@ -941,11 +944,19 @@ class FoxdevStatus(FoxdevEntitaet, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> Optional[Dict[str, Any]]:
-        return self._eigen.status_lesen().attributes or None
+        attribute = dict(self._eigen.status_lesen().attributes or {})
+        ueberschuss = self._ueberschuss()
+        if ueberschuss:  # seit 0.21.0: die Ueberschussgeraete fuer die Karte (Name, Auswahl, Dose; die Lage steht an der Auswahl)
+            attribute["ueberschuss"] = ueberschuss
+        return attribute or None
+
+    def _ueberschuss(self) -> list:
+        u = getattr(self._eigen, "ueberschuss", None)
+        return u.karte() if u is not None else []
 
     def _stand(self) -> Any:
         s = self._eigen.status_lesen()
-        return (self.available, s.state, s.attributes)
+        return (self.available, s.state, s.attributes, self._ueberschuss())
 
 
 class FoxdevHauptschalter(FoxdevEntitaet, SwitchEntity):

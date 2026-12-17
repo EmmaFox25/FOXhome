@@ -15,6 +15,8 @@ Nichts davon ist Pflicht für den Anfang. Es richtet sich danach, was FOXhome tu
 - **Haushaltsgeräte:** je Waschmaschine, Trockner oder Spülmaschine eine schaltbare Steckdose (`switch`) mit Leistungsmesser
   (`sensor` in W oder kW). Die Maschine muss nach einer Stromunterbrechung von selbst weiterlaufen: FOXdev startet sie, indem es die
   Steckdose einschaltet.
+- **Wärmepumpe oder Heizung:** ein Schalter (`switch`, Steckdose oder Relais), der sie ein- und ausschaltet. Ein Leistungsmesser ist
+  frei; mit ihm lernt FOXdev, wie viel sie braucht. Für den Betrieb mit dem Überschuss braucht es den Netzzähler (oben unter Netz).
 - **Wallbox:** die OCPP-Integration mit der Box (die Box meldet sich per OCPP direkt bei Home Assistant) und ein Schalter-Helfer
   (`input_boolean`), an dem FOXhome zeigt, ob Laden frei ist.
 - **Auto:** die Wallbox (FOXcar lädt nur über sie) und ein Sensor mit dem Ladestand des Autos in %, etwa aus der Home-Assistant-App
@@ -70,8 +72,9 @@ zu einem Teil gehört, lehnt FOXhome das ab.
   (ab und bis, in Stunden Ortszeit), etwa wenn Bäume oder Nachbarhäuser sie morgens verschatten. Die Prognose rechnet mit allen Flächen
   zusammen, am Heimatort mit den Wetterdaten von Open-Meteo; ohne Fläche bleibt sie aus und ihre Sensoren sind nicht verfügbar. Nach
   einer Änderung beginnt das Lernen der Prognose von vorn.
-- **Gerät hinzufügen** (je Haushaltsgerät): Name, Klasse (Waschmaschine, Trockner oder Spülmaschine), die Steckdose und ihr
-  Leistungsmesser. Die Klasse bestimmt, wann FOXdev das Gerät startet und woran es das Ende erkennt. Zieht die Maschine an eine andere
+- **Gerät hinzufügen** (je Haushaltsgerät): Name, Klasse (Waschmaschine, Trockner, Spülmaschine oder Wärmepumpe / Heizung), die
+  Steckdose und ihr Leistungsmesser (bei Wärmepumpe oder Heizung frei). Die Klasse bestimmt, wann FOXdev das Gerät startet und woran es
+  das Ende erkennt. Zieht die Maschine an eine andere
   Steckdose um, ändert man Steckdose und Leistungsmesser mit „Neu konfigurieren“; was FOXdev über das Gerät gelernt hat, bleibt beim
   Gerät. Daraus entsteht das Gerät „FOXdev <Name>“.
 
@@ -86,6 +89,17 @@ trotzdem. Mit dem Hauptschalter an gilt:
 - Ist eine Maschine fertig, schaltet FOXdev ihre Steckdose aus und meldet es.
 
 Wer FOXdev wieder ausschaltet, bekommt alle Steckdosen eingeschaltet zurück.
+
+Eine Wärmepumpe oder Heizung plant FOXdev nicht nach Programmen. Sie hat am Gerät die Auswahl „Betrieb“ mit Aus, An und Überschuss,
+auf der Seite FOXdev dieselben drei Knöpfe:
+
+- **Aus** und **An** gelten sofort, auch im Handbetrieb. Wer sie am Schalter selbst ein- oder ausschaltet, wählt damit An oder Aus.
+  Neu angelegt steht sie, wie ihr Schalter steht (läuft sie, auf An, sonst auf Aus): das Anlegen schaltet nichts.
+- **Überschuss:** FOXdev schaltet sie ein, wenn 5 Minuten lang mehr ins Netz geht, als sie braucht. Der Speicher lädt so zuerst, denn
+  ins Netz geht erst, was er nicht nimmt. Zieht sie 5 Minuten lang Strom aus dem Netz oder dem Speicher, schaltet FOXdev sie aus. Einmal
+  an, läuft sie mindestens 30 Minuten; einmal aus, pausiert sie mindestens 15 Minuten. Im Handbetrieb bleibt sie, wie sie ist.
+- Was sie braucht, lernt FOXdev aus ihrem Leistungsmesser (ohne ihn und bis dahin gelten 1,5 kW). Bedarf, die beiden Wartezeiten,
+  Mindestlaufzeit und Mindestpause lassen sich am Gerät ändern.
 
 ## 7. Dashboard
 

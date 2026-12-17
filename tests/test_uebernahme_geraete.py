@@ -685,12 +685,13 @@ def teil_b() -> None:
     s = ib.system
     check("GU B seit Stufe 2d, Schritt 8: ein gespeichertes false unter 'Geraete uebernehmen' schaltet nicht aus - FOXdev bereit, 5a und "
           "5b als eigene (kein Schatten), beide Teile mit Eintrag, die acht Dienste (und die zwei lesenden von Baustein 6), die "
-          "Plattformen switch und number (seit Stufe 5c1 dazu die der Einstellungen des Autos, seit 5c2a device_tracker)",
+          "Plattformen switch und number (seit Stufe 5c1 dazu die der Einstellungen des Autos, seit 5c2a device_tracker; seit 0.21.0 kommt "
+          "select mit den Geraeten, die Wahl je Ueberschussgeraet)",
           s.geraete_eigen is not None and s.geraete_eigen.bereit and s.geraete is s.geraete_eigen
           and type(s.geraete_meldungen) is GE.EigeneMeldungen and s.geraete_meldungen.eigen is s.geraete_eigen
           and U.TEIL_5A in s.ausfuehrer.riegel_geraete and U.TEIL_5B in s.ausfuehrer.riegel_geraete
           and sorted(a[0][2] for a in angemeldet(w.hass)) == sorted(U.GERAETE_DIENSTE | U.LESENDE_DIENSTE | U.AUTO_DIENSTE)
-          and w.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "time", "text", "select", "button", "device_tracker"] and ib.foxdev(),
+          and w.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "select", "time", "text", "button", "device_tracker"] and ib.foxdev(),
           str((s.geraete_eigen, sorted(s.ausfuehrer.riegel_geraete), w.hass.config_entries.weitergeleitet)))
     ok = ib.entladen()
     check("GU B seit Stufe 2d, Schritt 8: das Entladen meldet die acht Dienste ab und speichert den Stand von 5a wie eingeschaltet "
@@ -716,8 +717,8 @@ def teil_c() -> None:
           and all(a[1].get("supports_response") == ("optional" if a[0][2] in U.GERAETE_MIT_ANTWORT else "none") for a in reg)
           and all(a[1].get("schema") is GE.SCHEMATA[a[0][2]] for a in reg) and len(U.GERAETE_MIT_ANTWORT) == 5, str(namen))
     check("GU C ein: Plattformen sensor, switch, number (seit Stufe 5c1 dazu time, text, select und button der Einstellungen des Autos, "
-          "seit 5c2a device_tracker des Parkplatzes)",
-          w.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "time", "text", "select", "button", "device_tracker"],
+          "seit 5c2a device_tracker des Parkplatzes; seit 0.21.0 select mit den Geraeten, vor time und text)",
+          w.hass.config_entries.weitergeleitet == ["sensor", "switch", "number", "select", "time", "text", "button", "device_tracker"],
           str(w.hass.config_entries.weitergeleitet))
     fd = {x.entity_id: x for x in ic.foxdev()}
     soll_ids = {"sensor.foxdev_status", "switch.foxdev_hauptschalter", "number.foxdev_suchfenster"} | {
@@ -812,8 +813,8 @@ def teil_c() -> None:
           k.update_interval == timedelta(seconds=20) and k.entpreller is not None and k.entpreller.cooldown == 2.0
           and k.entpreller.immediate is False and k.angefragt - n0 == 2,
           str((k.update_interval, k.entpreller and (k.entpreller.cooldown, k.entpreller.immediate), k.angefragt - n0)))
-    check("GU C ein: die Geraeteliste und ihre Einstellung nicht im Recorder (wie bei FOXcore)",
-          GE.FoxdevStatus._unrecorded_attributes == frozenset({"devices", "foxplugs_devices"}))
+    check("GU C ein: die Geraeteliste und ihre Einstellung nicht im Recorder (wie bei FOXcore); seit 0.21.0 auch die Ueberschussgeraete",
+          GE.FoxdevStatus._unrecorded_attributes == frozenset({"devices", "foxplugs_devices", "ueberschuss"}))
     check("GU C ein: alles an HA nur ueber die Dienststelle (Teil 5a) an die vier Dosen",
           all(a[0] == "switch" and a[2].get("entity_id") in DOSEN for a in an_ha(w.hass))
           and s.ausfuehrer.je_teil[U.TEIL_5A]["ausgefuehrt"] == len(an_ha(w.hass)), str(an_ha(w.hass)))

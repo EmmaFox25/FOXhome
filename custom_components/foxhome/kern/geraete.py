@@ -2902,8 +2902,13 @@ class HomeAssistantFoxplugsData:
                             g["name"], g["switch_entity_id"], "; ".join(fehler))
 
     def _klassen_melden(self, liegen: list[dict[str, Any]]) -> None:
-        """Stufe 3b: ein Geraet ohne eine der drei Klassen einmal je Instanz ins Log (nach einem Neustart wieder einmal)."""
+        """Stufe 3b: ein Geraet ohne eine der drei Klassen einmal je Instanz ins Log (nach einem Neustart wieder einmal). Seit 0.21.0
+        nicht das Ueberschussgeraet (Waermepumpe, Heizung): es liegt hier mit Absicht, ueberschuss_eigen.py schaltet es."""
+        from .ueberschuss import KLASSE as UEBERSCHUSS_KLASSE
+
         for g in liegen:
+            if g["profile"] == UEBERSCHUSS_KLASSE:
+                continue
             schluessel = (g["switch_entity_id"], g["profile"])
             if schluessel in self._klassen_gemeldet:
                 continue

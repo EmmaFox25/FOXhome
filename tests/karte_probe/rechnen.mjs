@@ -199,6 +199,47 @@ check("KP13 mitUmladen: der Trockner, der startet und eine Umladefrist hat, heis
 check("KP13 mitUmladen: ohne Frist bleibt startet; ohne Liste eine leere",
   K.mitUmladen(liste13, { tr: { lage: {} } })[2].zustand === "startet" && gleich(K.mitUmladen(null, null), []) && K.mitUmladen(liste13, null)[2].zustand === "startet");
 
+// KP14 Ueberschussgeraete: die Liste am Status von FOXdev, die Lage an der Auswahl, die Zeile in Ortszeit (seit 0.21.0)
+const K14 = [{ art: "geraete", entity_id: "sensor.fd_status", attribut: "devices", schluessel: "device_key" }];
+const SEL = (state, a = {}) => ({ state, attributes: { options: ["aus", "an", "ueberschuss"], ...a } });
+const H14 = (sel, liste) => ({ states: { "sensor.fd_status": { state: "Aktiv", attributes: { ueberschuss: liste } }, ...sel } });
+const L14 = [{ device_key: "wp", name: "Waermepumpe", auswahl: "select.fd_wp_betrieb", dose: "switch.wp" },
+  { device_key: "hz", name: "Heizstab", auswahl: "select.fd_hz_betrieb", dose: "switch.hz" },
+  { device_key: "weg", name: "Ohne Auswahl", auswahl: "select.fd_weg", dose: "switch.weg" }, "kaputt", { name: "ohne", auswahl: "light.x" }];
+const g14 = K.ueberschussGeraete(H14({
+  "select.fd_wp_betrieb": SEL("ueberschuss", { ist_an: true, grund: "mindestlauf", text: "Mindestlauf bis", bis: "2026-12-17T10:05:00+00:00",
+    an_seit: "2026-12-17T09:35:00+00:00", bedarf_w: 1500 }),
+  "select.fd_hz_betrieb": SEL("unavailable"),
+}, L14), K14);
+check("KP14 ueberschussGeraete: je Eintrag mit bekannter Auswahl eines; Wahl, ob an, Grund, Ende und Start als Zeit, Bedarf; nicht verfuegbar ohne Wahl",
+  gleich(g14.map((g) => [g.kennung, g.name, g.auswahl, g.wahl, g.istAn, g.grund, g.bis, g.anSeit, g.bedarf]),
+    [["wp", "Waermepumpe", "select.fd_wp_betrieb", "ueberschuss", true, "mindestlauf", Date.parse("2026-12-17T10:05:00Z"), Date.parse("2026-12-17T09:35:00Z"), 1500],
+      ["hz", "Heizstab", "select.fd_hz_betrieb", null, null, "", null, null, null]]), zeige(g14));
+check("KP14 ueberschussGeraete: ohne Katalog, ohne Status, ohne Liste oder ohne hass eine leere Liste",
+  gleich(K.ueberschussGeraete(H14({}, L14), null), []) && gleich(K.ueberschussGeraete({ states: {} }, K14), [])
+    && gleich(K.ueberschussGeraete(H14({}, "x"), K14), []) && gleich(K.ueberschussGeraete(null, K14), []));
+const Z14 = "Europe/Berlin";
+const zeile = (state, a) => K.ueberschussZeile(K.ueberschussGeraete(H14({ "select.fd_wp_betrieb": SEL(state, a) }, L14.slice(0, 1)), K14)[0], Z14);
+const zeilen14 = [
+  zeile("ueberschuss", { ist_an: true, grund: "mindestlauf", text: "Mindestlauf bis", bis: "2026-12-17T10:05:00Z", an_seit: "2026-12-17T09:35:00Z" }),
+  zeile("ueberschuss", { ist_an: false, grund: "pause", text: "Pause bis", bis: "2026-12-17T10:20:00Z" }),
+  zeile("ueberschuss", { ist_an: false, grund: "zu_wenig", text: "wartet auf Überschuss", bedarf_w: 1500 }),
+  zeile("ueberschuss", { ist_an: false, grund: "zu_wenig", text: "wartet auf Überschuss", bedarf_w: 800 }),
+  zeile("an", { ist_an: true, grund: "wahl_an", text: "An gewählt", an_seit: "2026-12-17T08:00:00Z" }),
+  zeile("aus", { ist_an: false, grund: "wahl_aus", text: "Aus gewählt" }),
+  zeile("ueberschuss", { ist_an: false, grund: "handbetrieb", text: "FOXdev im Handbetrieb" }),
+  zeile("ueberschuss", { ist_an: null, grund: "nicht_erreichbar", text: "Schalter nicht erreichbar" }),
+  zeile("unavailable", {}),
+  zeile("an", { ist_an: true, grund: "wartet_auf_schalter", text: "wartet auf den Schalter" }),
+  zeile("unknown", { ist_an: null, grund: "nicht_erreichbar", text: "Schalter nicht erreichbar" }),
+];
+check("KP14 ueberschussZeile: laeuft seit (Ortszeit), Mindestlauf und Pause mit Ende, das Warten mit dem Bedarf, die Wahl ohne Grund, sonst der Text; "
+  + "ein neues Geraet ohne Wahl, dessen Schalter nicht erreichbar ist, sagt das",
+  gleich(zeilen14, ["läuft seit 10:35 · Mindestlauf bis 11:05", "aus · Pause bis 11:20", "aus · wartet auf 1,5 kW Überschuss", "aus · wartet auf 800 W Überschuss",
+    "läuft seit 09:00", "aus", "aus · FOXdev im Handbetrieb", "Schalter nicht erreichbar", "nicht verfügbar", "läuft · wartet auf den Schalter",
+    "Schalter nicht erreichbar"])
+    && gleich(K.UEBERSCHUSS_WAHLEN.map(([w]) => w), ["aus", "an", "ueberschuss"]), zeige(zeilen14));
+
 for (const f of fehler) console.log(f);
 console.log(`${zahl - fehler.length} von ${zahl} bestanden`);
 process.exitCode = fehler.length ? 1 : 0;

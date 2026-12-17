@@ -2,9 +2,9 @@
 ablegt, und das Wegraeumen, wenn der Betreiber FOXhome in HA entfernt (async_remove_entry in __init__.py, nach HAs Entladen).
 
 FOXhomes Ablage liegt in HAs .storage:
-  - die zehn Speicher von HAs Store (SPEICHER): Laden, Ladestand, Meldungen, Fahrtenbuch, Box, Geraete und ihre Meldungen, Prognose,
-    PV-Rechnung und seit Stufe 5c1 die Einstellungen des Autos; sie raeumt HAs Store selbst weg (Store.async_remove, auch ein noch
-    geplantes Schreiben);
+  - die elf Speicher von HAs Store (SPEICHER): Laden, Ladestand, Meldungen, Fahrtenbuch, Box, Geraete und ihre Meldungen, Prognose,
+    PV-Rechnung, seit Stufe 5c1 die Einstellungen des Autos und seit 0.21.0 die Ueberschussgeraete; sie raeumt HAs Store selbst weg
+    (Store.async_remove, auch ein noch geplantes Schreiben);
   - vier SQLite-Dateien (DATEIEN): die Viertelstunden (seit 4e hier, bis dahin /config/foxhome.db, const.ORT), FOXdevs Ablage, der
     Verlauf und das Stellbuch der Box, je mit dem, was SQLite neben sie legt (kern.ablage.BEGLEITER);
   - die Ablage der PV-Rechnung (ORDNER, seit dem zweiten Teil von 4e; bis dahin im Ordner des Skripts des Wallbox-Chats);
@@ -31,7 +31,7 @@ from .kern.ablage import BEGLEITER
 
 SPEICHER: Tuple[str, ...] = ("foxhome.box", "foxhome.fahrtenbuch", "foxhome.foxcar_einstellungen", "foxhome.geraete",
                              "foxhome.geraete_meldungen", "foxhome.laden", "foxhome.ladestand", "foxhome.meldungen", "foxhome.prognose",
-                             "foxhome.pv_rechnung")
+                             "foxhome.pv_rechnung", "foxhome.ueberschuss")
 DATEIEN: Tuple[str, ...] = (DATEI, "foxhome_geraete.db", "foxhome_verlauf.db", "foxhome_wallbox_stellbuch.db")
 RESTE: Tuple[str, ...] = ("foxhome_geraete_schatten.db",)  # die Ablage des Schattens von 5a, bis Stufe 2d, Schritt 8b1 (b203835)
 ORDNER: Tuple[str, ...] = ("foxhome_pv_rechnung",)  # pv_eigen.ABLAGE: die Ablage der PV-Rechnung (seit 4e, zweitem Teil)

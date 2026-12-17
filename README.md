@@ -12,7 +12,8 @@ appliances. The setup dialogs are available in German and English; the dashboard
 - **FOXsun:** Netz, Sonne, Haus und Speicher: Hausverbrauch, Speicherwerte, der Verlauf in Viertelstunden und die Solarprognose.
 - **FOXcar** und **FOXcar Box:** Auto und Wallbox: Ladestand, Laden nach Freigabe, Meldungen und Fahrtenbuch.
 - **FOXdev:** Haushaltsgeräte an schaltbaren Steckdosen mit Leistungsmesser: Programme, Start nach Sonne, Termin oder sofort, die
-  Meldung, wenn ein Gerät fertig ist. Jedes Gerät wird ein eigenes Gerät „FOXdev <Name>“ in Home Assistant.
+  Meldung, wenn ein Gerät fertig ist. Eine Wärmepumpe oder Heizung an einem Schalter geht von Hand an oder aus oder mit dem Überschuss.
+  Jedes Gerät wird ein eigenes Gerät „FOXdev <Name>“ in Home Assistant.
 - **Karten:** fünf Seiten (Übersicht, FOXsun, FOXcar, FOXdev, Haus). FOXhome liefert sie selbst aus, eine Ressource braucht es nicht.
 
 ## Was diese Fassung noch nicht kann
@@ -27,7 +28,8 @@ appliances. The setup dialogs are available in German and English; the dashboard
 - Für FOXsun: ein Netzzähler mit der Leistung in W (+ Bezug, − Einspeisung); für die Speicherzahlen je Speicher mindestens sein
   Ladestand in %.
 - Für FOXdev: je Gerät eine schaltbare Steckdose mit Leistungsmesser. Die Maschine muss nach einer Stromunterbrechung von selbst
-  weiterlaufen, denn FOXdev startet sie, indem es die Steckdose einschaltet.
+  weiterlaufen, denn FOXdev startet sie, indem es die Steckdose einschaltet. Für eine Wärmepumpe oder Heizung reicht ein Schalter
+  (Steckdose oder Relais); für den Betrieb mit dem Überschuss braucht es den Netzzähler von FOXsun.
 - Für die Wallbox: die OCPP-Integration mit der Box und ein Schalter-Helfer für die Ladefreigabe.
 - Für FOXcar: die Wallbox und ein Sensor mit dem Ladestand des Autos in %; für das Fahrtenbuch ein Tracker im Auto und ein Kalender.
 - Für Meldungen: die Companion-App auf dem Handy.

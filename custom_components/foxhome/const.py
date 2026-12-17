@@ -1,7 +1,7 @@
 """Feste Werte von FOXhome."""
 
 DOMAIN = "foxhome"
-VERSION = "0.20.5"  # die Version der Geraete, wie "version" in manifest.json und VERSION der Karte (seit Stufe 6d eine Version;
+VERSION = "0.21.0"  # die Version der Geraete, wie "version" in manifest.json und VERSION der Karte (seit Stufe 6d eine Version;
 # tests/test_teile.py T10 vergleicht mit manifest.json, tests/test_karte_auslieferung.py KA09 die Karte)
 DATEI = "foxhome.db"  # die Ablage der Viertelstunden und Statuswechsel (kern/ablage.py)
 # Stufe 4e der Gliederung (11.12.2026): die Ablage liegt in HAs .storage (/config/.storage/foxhome.db); bis dahin lag sie im
@@ -29,7 +29,7 @@ ELLI_BENUTZER_STANDARD = "technician"
 # Die Plattformen der Box (switch, number, button und select, je nur mit ihren Entitaeten; Plan "V13 und die Dienststelle") gibt es
 # mit der Ladestation in HA (box_eigen.ladestation_da), switch und number dazu mit den Geraeten (Baustein 5, Entitaeten von FOXdev).
 PLATTFORMEN_BOX = ["switch", "number", "button", "select"]
-PLATTFORMEN_GERAETE = ["switch", "number"]
+PLATTFORMEN_GERAETE = ["switch", "number", "select"]  # select seit 0.21.0: die Wahl je Ueberschussgeraet
 # Stufe 5c1: die Einstellungen des Autos; Stufe 5c2a: dazu der Parkplatz (device_tracker)
 PLATTFORMEN_AUTO = ["number", "switch", "time", "text", "select", "button", "device_tracker"]
 
