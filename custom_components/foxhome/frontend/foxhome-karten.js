@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.20.4";
+export const VERSION = "0.20.5";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -74,6 +74,8 @@ const ZEHN_MINUTEN_MS = 10 * 60 * 1000;
 export const ZUSTAND_WORTE = {
   aus: "AUS", an: "AN", geladen: "GELADEN", wartet: "WARTET", geplant: "GEPLANT", startet: "STARTET", laeuft: "LÄUFT",
   fertig: "FERTIG", fehler: "FEHLER", lernt: "LERNT", inaktiv: "INAKTIV", offline: "OFFLINE",
+  // Seit 0.20.5 nur in der Karte (mitUmladen): der Trockner, der in der Umladefrist auf die Waesche wartet, statt "startet".
+  umladen: "UMLADEN",
 };
 export const WALLBOX_WORTE = {
   Available: "Frei", Preparing: "Angesteckt", Charging: "Lädt", SuspendedEV: "Auto pausiert", SuspendedEVSE: "Box pausiert",
@@ -263,6 +265,82 @@ export function rohGeraete(hass, katalog) {
   if (!Array.isArray(liste)) return aus;
   for (const e of liste) if (e && typeof e === "object" && e[g.schluessel]) aus[e[g.schluessel]] = e;
   return aus;
+}
+
+// Der Ablauf Waschen -> Umladen -> Trocknen (seit 0.20.5, Betreiber 17.12.2026: wer zu Hause waescht, soll sehen, ob und wann die
+// Waesche in den Trockner gehoert). Je Waschmaschine mit einem Wunsch der Kette (lage.trocknen, die Kette seit 28.09.) ein Eintrag, alles
+// aus der Lage von FOXdev: gewuenscht (sie waescht noch oder ist geplant), nass (fertig, der Trockner laeuft noch), umladen (der Trockner
+// hat Strom fuer diese Ladung) und verfallen (die Umladefrist ist um, der Trockner wieder aus). Laeuft der Trockner mit der Ladung an,
+// ist der Wunsch verbraucht und der Eintrag weg; ab da zeigt der Trockner seinen Lauf selbst. Gerechnet wird nur das Waschende eines
+// geplanten Laufs (Start plus Dauer), sonst gilt ende_erwartet.
+export const KETTE_STUFEN = ["gewuenscht", "nass", "umladen", "verfallen"];
+export function waescheAblauf(liste, roh) {
+  const alle = (Array.isArray(liste) ? liste : []).filter((g) => g && typeof g === "object");
+  const r = roh && typeof roh === "object" ? roh : {};
+  const lageVon = (k) => {
+    const e = k ? r[k] : null;
+    return e && typeof e === "object" && e.lage && typeof e.lage === "object" ? e.lage : {};
+  };
+  const nameVon = (k) => {
+    const g = alle.find((x) => x.kennung === k);
+    return text(g && g.name) || text(k) || "";
+  };
+  const aus = [];
+  for (const g of alle) {
+    if (g.profil !== "washer") continue;
+    const lage = lageVon(g.kennung);
+    const t = lage.trocknen && typeof lage.trocknen === "object" ? lage.trocknen : null;
+    const status = t ? String(t.status || "") : "";
+    if (!KETTE_STUFEN.includes(status)) continue;
+    const tk = text(t.trockner_key);
+    const start = ms(lage.start_geplant), dauer = rohZahl(lage.dauer_min);
+    const ende = ms(lage.ende_erwartet) !== null ? ms(lage.ende_erwartet) : start !== null && dauer !== null ? start + dauer * 60000 : null;
+    aus.push({
+      wm: g.kennung, wmName: nameVon(g.kennung), trockner: tk, trocknerName: text(t.trockner_name) || (tk ? nameVon(tk) : ""),
+      programm: text(t.programm_name) || text(t.programm_id) || "", status, schritt: status === "gewuenscht" ? "waschen" : "umladen",
+      waschen: { zustand: text(g.zustand) || "", laeuft: g.zustand === "laeuft" || g.zustand === "startet", start, ende,
+        rest: rohZahl(g.restzeit_min) !== null ? rohZahl(g.restzeit_min) : rohZahl(lage.restzeit_min) },
+      umladen: { bis: ms(t.strom_bis), nassSeit: ms(t.nass_seit), platz: rohZahl(t.platz),
+        trocknerFrei: status === "nass" && tk ? ms(lageVon(tk).ende_erwartet) : null },
+    });
+  }
+  return aus;
+}
+
+// Die drei Schritte eines Ablaufs (waescheAblauf) als Woerter fuer die Kachel Waesche: je Schritt Titel, Zeile und Lage (erledigt,
+// jetzt, achtung, verpasst, offen). jetzt ist das Datum, gegen das startText "heute" und "morgen" waehlt. Knapp, jede Zeit einmal: das
+// Waschende steht beim Umladen, der Trockner im Titel des Ablaufs, beim Trocknen nur das Programm (es ist am Trockner einzustellen).
+export function ablaufTexte(a, zone, jetzt) {
+  const w = (a && a.waschen) || {}, u = (a && a.umladen) || {};
+  const da = (x) => x !== null && x !== undefined;
+  const uhr = (x) => startText(zone, x, jetzt);
+  const status = a ? a.status : "";
+  let waschen;
+  if (status !== "gewuenscht") waschen = da(u.nassSeit) ? `fertig ${uhr(u.nassSeit)}` : "fertig";
+  else if (w.laeuft) waschen = da(w.rest) ? `noch ${dauerText(w.rest)}` : w.zustand === "startet" ? "startet" : "läuft";
+  else if (da(w.start)) waschen = `Start ${uhr(w.start)}`;
+  else waschen = (ZUSTAND_WORTE[w.zustand] || w.zustand || "wartet").toLowerCase();
+  const umladen = status === "gewuenscht" ? (da(w.ende) ? `ca. ${uhr(w.ende)}` : "nach dem Waschen")
+    : status === "umladen" ? (da(u.bis) ? `jetzt, bis ${uhr(u.bis)}` : "jetzt")
+    : status === "nass" ? [da(u.trocknerFrei) ? `Trockner frei ca. ${uhr(u.trocknerFrei)}` : "wartet auf den Trockner", u.platz > 1 ? `Platz ${u.platz}` : ""].filter(Boolean).join(" · ")
+    : "verpasst, Trockner wieder aus";
+  const trocknen = (a && a.programm) || "Programm offen";
+  const lagen = status === "gewuenscht" ? ["jetzt", "offen", "offen"] : status === "umladen" ? ["erledigt", "achtung", "offen"]
+    : status === "nass" ? ["erledigt", "jetzt", "offen"] : ["erledigt", "verpasst", "offen"];
+  return [{ titel: "Waschen", zeile: waschen, lage: lagen[0] }, { titel: "Umladen", zeile: umladen, lage: lagen[1] },
+    { titel: "Trocknen", zeile: trocknen, lage: lagen[2] }];
+}
+
+// Ein Trockner, der in der Umladefrist auf die Waesche wartet (Dose an, kein Laufbeginn: Stufe startet, dazu lage.umladen_bis), heisst in
+// der Karte seit 0.20.5 "umladen" statt "startet": er laeuft nicht, er wartet auf einen Menschen. Bis dahin zeigten Bild und Kachel
+// "startet" mit Leistung, die Seite eine Laufkarte. Rein; sonst bleibt die Liste, wie sie ist.
+export function mitUmladen(liste, roh) {
+  const r = roh && typeof roh === "object" ? roh : {};
+  return (Array.isArray(liste) ? liste : []).map((g) => {
+    const e = g && typeof g === "object" ? r[g.kennung] : null;
+    const lage = e && typeof e === "object" && e.lage && typeof e.lage === "object" ? e.lage : {};
+    return g && g.zustand === "startet" && ms(lage.umladen_bis) !== null ? { ...g, zustand: "umladen" } : g;
+  });
 }
 
 // Eine Tagesprognose der Quelle mit Stunden und Dachflaechen (FOXcore: Attribute "hours" und "surfaces"). Nur Anzeige.
@@ -1825,6 +1903,40 @@ ha-card.fh.wand { zoom: var(--wand-zoom); }
 .laufkarte .lbalken i { display: block; height: 100%; border-radius: 3px; background: var(--akzent); box-shadow: 0 0 10px color-mix(in srgb, var(--akzent) 60%, transparent); }
 .laufkarte .lfuss { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; color: var(--leise); }
 .laufkarte .lfuss span { white-space: nowrap; }
+/* Die Kachel Waesche (seit 0.20.5): je Ablauf drei Schritte nebeneinander, der von jetzt in der Farbe seiner Lage, erledigte blau wie
+   fertig, offene blass. Die Zeile unter dem Schritt bricht um, statt abgeschnitten zu werden. Am Handy (schmal) stehen die Schritte
+   untereinander. */
+.waeschekachel { margin-bottom: 12px; }
+.ablaeufe { display: grid; gap: 8px; }
+.ablauf { display: grid; gap: 6px; width: 100%; min-width: 0; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--rand);
+  background: rgba(255,255,255,.03); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ablauf .atitel { font-size: .78rem; font-weight: 700; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aschritte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.aschritt { --g: var(--leise); display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid transparent; opacity: .55; }
+.aschritt > div { min-width: 0; }
+.aschritt b { display: block; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aschritt small { display: block; font-size: .72rem; line-height: 1.3; color: var(--leise); }
+.aschritt .apunkt { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--g) 55%, transparent); color: var(--g); }
+.aschritt .apunkt .ic { width: 18px; height: 18px; }
+.aschritt.erledigt { --g: var(--blau); opacity: .8; }
+.aschritt.jetzt { --g: var(--gruen); }
+.aschritt.achtung { --g: var(--gelb); }
+.aschritt.verpasst { --g: var(--rot); }
+.aschritt.jetzt, .aschritt.achtung, .aschritt.verpasst { opacity: 1; border-color: color-mix(in srgb, var(--g) 55%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--g) 22%, transparent); }
+.aschritt.jetzt small, .aschritt.achtung small, .aschritt.verpasst small { color: var(--g); font-weight: 650; }
+@container fh (max-width: 520px) { .aschritte { grid-template-columns: minmax(0, 1fr); } }
+/* Am Wandtablet in der ersten Spalte (seit 0.20.5): knapper, ohne Kopf und ohne die Symbole der Schritte, wie die Laufkarten dort; der
+   Titel des Ablaufs (Waschmaschine -> Trockner) sagt, worum es geht. In voller Groesse war die Kachel dort 225 bis 246 px hoch, die Seite
+   mit einer Laufkarte darunter 1099 und 1120 von 1050 px (Pruefstand heute/seite@1680 Wand, 17.12.2026). */
+.laufspalte .waeschekachel { margin-bottom: 8px; padding: 8px 10px; }
+.laufspalte .waeschekachel > .kkopf { display: none; }
+.laufspalte .ablauf { padding: 0; gap: 4px; border: 0; background: none; }
+.laufspalte .aschritte { gap: 4px; }
+.laufspalte .aschritt { padding: 4px 6px; }
+.laufspalte .aschritt .apunkt { display: none; }
 /* Seit 0.18.79 bricht die Zeile um (10.12.2026, am rechten iPad; die
    geplante Spuelmaschine stand als schmale Spalte "S...", "1h ...", der Grund Wort fuer Wort untereinander, daneben breit "Start
    morgen 08:00 · fertig morgen 08:59"). Mit der Tafel steht der Plan in der rechten Haelfte der Wand neben dem Verbrauch, gut 350 px
@@ -7621,7 +7733,7 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   _zaehlung(liste) {
     const zaehle = (bedingung) => liste.filter(bedingung).length;
     const laufen = zaehle((g) => g.zustand === "laeuft" || g.zustand === "startet");
-    const warten = zaehle((g) => ["wartet", "geplant", "geladen", "an", "lernt"].includes(g.zustand));
+    const warten = zaehle((g) => ["wartet", "geplant", "geladen", "an", "lernt", "umladen"].includes(g.zustand));
     const fertig = zaehle((g) => g.zustand === "fertig");
     const stoerung = zaehle((g) => g.zustand === "fehler" || g.zustand === "offline");
     return { laufen, warten, fertig, stoerung, aus: liste.length - laufen - warten - fertig - stoerung };
@@ -7636,16 +7748,24 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   // Seit 0.9.1 traegt das Bild auf der Seite statt der Felder die Geraete als Kacheln (mitKacheln), bis 0.18.5 dazu den Hauptschalter
   // von FOXplugs; die Uebersicht behaelt die Felder.
   _geraeteHeld(w, liste, katalog, uhr, mitKacheln = false) {
+    const roh = Array.isArray(katalog) ? rohGeraete(this._hass, katalog) : {};
+    liste = mitUmladen(liste, roh);
     const { laufen, warten, fertig, stoerung } = this._zaehlung(liste);
     const plugs = w["geraete.status"];
-    const roh = Array.isArray(katalog) ? rohGeraete(this._hass, katalog) : {};
     const laufend = liste.filter((g) => g.zustand === "laeuft" || g.zustand === "startet");
-    const gross = laufen === 1 ? "1 läuft" : laufen > 1 ? `${laufen} laufen` : liste.length ? "alle aus" : STRICH;
+    // Seit 0.20.5: wartet ein Trockner auf die Waesche, steht das gross da, wenn nichts laeuft, und darunter zuerst, woher und mit
+    // welchem Programm (waescheAblauf). Der wartende Trockner zaehlt nicht mehr als "laeuft".
+    const umladen = waescheAblauf(liste, roh).filter((a) => a.status === "umladen");
+    const umladenSatz = umladen.map((a) => [`Wäsche aus ${a.wmName} in ${a.trocknerName || "den Trockner"}`, a.programm].filter(Boolean).join(" · ")).join(" · ");
+    const gedeckt = new Set(umladen.map((a) => a.trockner));
+    const nochWarten = warten - liste.filter((g) => g.zustand === "umladen" && gedeckt.has(g.kennung)).length;
+    const gross = laufen === 1 ? "1 läuft" : laufen > 1 ? `${laufen} laufen` : umladen.length ? "umladen" : liste.length ? "alle aus" : STRICH;
     // Laeuft genau eines, steht unter der Zahl sein Name mit dem Programm; laufen mehrere, ihre Namen in der Reihenfolge der
     // Felder, denn dort steht statt des Namens die Leistung.
     const neben = laufend.length === 1 ? [laufend[0].name || laufend[0].kennung, laufend[0].programm].filter(Boolean).join(" · ")
       : laufend.length > 1 ? laufend.map((g) => g.name || g.kennung).join(" · ")
-      : [fertig ? `${fertig} fertig` : "", warten ? `${warten} ${warten === 1 ? "wartet" : "warten"}` : "", stoerung ? `${stoerung} gestört` : ""].filter(Boolean).join(" · ");
+      : [fertig ? `${fertig} fertig` : "", nochWarten ? `${nochWarten} ${nochWarten === 1 ? "wartet" : "warten"}` : "", stoerung ? `${stoerung} gestört` : ""].filter(Boolean).join(" · ");
+    const unter = (laufen ? [neben, umladenSatz] : [umladenSatz, neben]).filter(Boolean).join(" · ");
     // Seit 0.18.76 an der Wand rechts neben der Zahl die Anzeigetafel (Abschnitt vor dieser Klasse); die Felder tragen dann nur den Namen.
     const tafel = !mitKacheln && this._istSpalte && Boolean(this._config && this._config.wand) && tafelBereit();
     const felder = liste.map((g) => {
@@ -7655,14 +7775,14 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
         ? { klasse: "an", wort: leistung(g.leistung_w),
           wert: g.restzeit_min !== null && g.restzeit_min !== undefined ? `${Math.round(g.restzeit_min)} min` : g.zustand === "startet" ? "startet" : "läuft" }
         : start !== null && g.zustand !== "fertig" ? { klasse: "geplant", wert: startText(this._zone, start, uhr.datum), wort: name }
-        : { klasse: { fertig: "fertig", fehler: "rot", offline: "rot" }[g.zustand] || "", wert: (ZUSTAND_WORTE[g.zustand] || g.zustand || STRICH).toLowerCase(), wort: name };
+        : { klasse: { fertig: "fertig", fehler: "rot", offline: "rot", umladen: "geplant" }[g.zustand] || "", wert: (ZUSTAND_WORTE[g.zustand] || g.zustand || STRICH).toLowerCase(), wort: name };
       const klasse = [f.klasse, tafel ? "nurname" : ""].filter(Boolean).join(" ");
       const inhalt = tafel ? `<span>${schutz(name)}</span>` : `<b>${schutz(f.wert)}</b><span>${schutz(f.wort)}</span>`;
       return `<button type="button" class="${klasse}" data-anzeige="geraet" data-wert="${schutz(g.kennung)}" data-feld="${schutz(g.kennung)}" title="${schutz(name)}"
         aria-label="${schutz(`${name}: ${f.wert}`)}" aria-haspopup="dialog">${ic(PROFIL_SYMBOL[g.profil] || "steckdose")}${inhalt}</button>`;
     }).join("") || `<div data-feld="nichts">${ic("steckdose")}<b>keine</b><span>Geräte</span></div>`;
     return this._held(`${this._kopf("steckdose", "Geräte", `<span class="punkt ${plugs === "Aktiv" ? "" : "aus"}"></span>FOXplugs ${schutz(plugs || STRICH)}`)}
-      <div class="gross">${schutz(gross)}</div><div class="unter">${schutz(neben || `${liste.length} Geräte gemeldet`)}</div>`,
+      <div class="gross">${schutz(gross)}</div><div class="unter">${schutz(unter || `${liste.length} Geräte gemeldet`)}</div>`,
       tafel ? `<div class="tafelplatz" data-tafel="start" data-eigen></div>` : "",
       mitKacheln ? this._geraeteReihe(w, liste, roh, uhr) : `<div class="statusreihe">${felder}</div>`);
   }
@@ -7696,24 +7816,44 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   // Karte wie in der Zentrale (_laeuftKarten). Am Wandtablet stehen die Karten als erste von drei Spalten neben Plan und Verbrauch:
   // unter dem Bild waere die Seite dort hoeher als der Bildschirm (im Pruefstand mit einem laufenden Geraet 1253 von 1050 px).
   // Seit 0.18.76 unter dem Verbrauch die Anzeigetafel (_tafelKachel), ueber die ganze Breite des Rasters.
+  // Seit 0.20.5 steht am Wandtablet auch die Waesche in dieser Spalte, ueber dem, was laeuft: unter dem Bild ueber die ganze Breite war
+  // die Seite dort 1245 von 1050 px hoch (Pruefstand heute/seite@1680 Wand, 17.12.2026).
   _inhalt(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    if (t.laeuft && wandTablet() > 0) return `${t.held}<div class="raster drei"><div class="laufspalte">${t.laeuft}</div>${t.plan}${t.verbrauch}${t.tafel}</div>`;
-    return `${t.held}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    if ((t.laeuft || t.waesche) && wandTablet() > 0) return `${t.held}<div class="raster drei"><div class="laufspalte">${t.waesche}${t.laeuft}</div>${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    return `${t.held}${t.waesche}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>`;
   }
 
   // An der Wand aus zwei iPads (seit 0.14.0): links das Bild mit den Geraeten (seit 0.18.9 darunter, was laeuft), rechts Plan und
   // Verbrauch heute, seit 0.18.76 darunter die Anzeigetafel.
   _teile(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    return { links: `${t.held}${t.laeuft}`, rechts: `<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>` };
+    return { links: `${t.held}${t.waesche}${t.laeuft}`, rechts: `<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>` };
   }
 
   _stuecke(w, katalog, uhr) {
-    const liste = geraete(w);
     const roh = rohGeraete(this._hass, katalog);
-    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), laeuft: this._laeuftKarten(liste, roh, uhr), plan: this._planKachel(liste, roh, uhr),
-      verbrauch: this._verbrauchKachel(liste, uhr), tafel: this._tafelKachel() };
+    const liste = mitUmladen(geraete(w), roh);
+    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), waesche: this._waescheKachel(liste, roh, uhr), laeuft: this._laeuftKarten(liste, roh, uhr),
+      plan: this._planKachel(liste, roh, uhr), verbrauch: this._verbrauchKachel(liste, uhr), tafel: this._tafelKachel() };
+  }
+
+  // Die Waesche (seit 0.20.5, Betreiber 17.12.2026): je Waschmaschine mit dem Wunsch "danach trocknen" der Ablauf Waschen -> Umladen ->
+  // Trocknen (waescheAblauf, ablaufTexte), der Schritt von jetzt hervorgehoben; umladen gelb wie geplant, verpasst rot. Ohne Wunsch keine
+  // Kachel. Sie steht unter dem Bild ueber die ganze Breite, an der Wand links; ein Tipp auf einen Ablauf oeffnet das Popup der Waschmaschine.
+  _waescheKachel(liste, roh, uhr) {
+    const ablaeufe = waescheAblauf(liste, roh);
+    if (!ablaeufe.length) return "";
+    const symbole = ["waschmaschine", "vor", "trockner"];
+    const zeilen = ablaeufe.map((a) => {
+      const schritte = ablaufTexte(a, this._zone, uhr.datum).map((s, i) => `<li class="aschritt ${s.lage}" data-schritt="${i + 1}">`
+        + `<span class="apunkt">${ic(symbole[i])}</span><div><b>${schutz(s.titel)}</b><small>${schutz(s.zeile)}</small></div></li>`).join("");
+      const titel = [a.wmName, a.trocknerName].filter(Boolean).join(" → ");
+      return `<button type="button" class="ablauf ${schutz(a.status)}" data-anzeige="geraet" data-wert="${schutz(a.wm)}" data-ablauf="${schutz(a.wm)}"`
+        + ` aria-haspopup="dialog" aria-label="${schutz(`${titel}: ${a.status === "umladen" ? "jetzt umladen" : a.schritt}`)}">`
+        + `<span class="atitel">${schutz(titel)}</span><ol class="aschritte">${schritte}</ol></button>`;
+    });
+    return `<div class="kachel waeschekachel">${this._kopf("trockner", "Wäsche", "Waschen → Umladen → Trocknen")}<div class="ablaeufe">${zeilen.join("")}</div></div>`;
   }
 
   // B der Anzeigetafel (seit 0.18.76, Abschnitt vor dieser Klasse): eine Kachel mit Namen und Hinweisen zur Tafel; ohne ihre Karte mit
@@ -7758,9 +7898,10 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
       const laeuft = g.zustand === "laeuft" || g.zustand === "startet";
       // Kurz wie die Felder der Uebersicht ("25 min · 1,9 kW", "morgen 11:00"), damit es auch am Handy ganz zu lesen ist.
       const rest = g.restzeit_min !== null && g.restzeit_min !== undefined ? dauerText(g.restzeit_min) : g.zustand === "startet" ? "startet" : "läuft";
+      const bis = g.zustand === "umladen" ? ms(lage.umladen_bis) : null;
       const wert = laeuft ? `${rest} · ${leistung(g.leistung_w)}` : start !== null && g.zustand !== "fertig" ? startText(this._zone, start, uhr.datum)
-        : (ZUSTAND_WORTE[g.zustand] || g.zustand || STRICH).toLowerCase();
-      const art = laeuft ? " an" : g.zustand === "fertig" ? " fertig" : start !== null || ["wartet", "geplant", "geladen"].includes(g.zustand) ? " geplant"
+        : bis !== null ? `umladen bis ${zeitText(this._zone, bis, false)}` : (ZUSTAND_WORTE[g.zustand] || g.zustand || STRICH).toLowerCase();
+      const art = laeuft ? " an" : g.zustand === "fertig" ? " fertig" : start !== null || ["wartet", "geplant", "geladen", "umladen"].includes(g.zustand) ? " geplant"
         : ["fehler", "offline"].includes(g.zustand) ? " rot" : "";
       const fort = laeuft && g.fortschritt !== null && g.fortschritt !== undefined
         ? `<span class="gfort"><i style="width:${Math.max(0, Math.min(100, g.fortschritt))}%"></i></span>` : "";
