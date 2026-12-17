@@ -172,32 +172,57 @@ check("KP13 waescheAblauf: je Waschmaschine mit Wunsch ein Eintrag, die Spuelmas
     [["wm_a", "gewuenscht", "waschen", "Zeit 60", "Trockner", true, null, Date.parse("2026-12-17T09:42:00Z"), 41.6],
       ["wm_b", "gewuenscht", "waschen", "p7", "Trockner", false, Date.parse("2026-12-17T11:30:00Z"), Date.parse("2026-12-17T13:05:00Z"), null]]), zeige(ab13));
 const tx13 = (a) => K.ablaufTexte(a, Z13, J13).map((s) => `${s.titel}: ${s.zeile} [${s.lage}]`);
-check("KP13 ablaufTexte gewuenscht: laufend die Restzeit, geplant der Start; Umladen um das Waschende; Trocknen das Programm",
-  gleich(ab13.map(tx13), [["Waschen: noch 42 min [jetzt]", "Umladen: ca. 10:42 [offen]", "Trocknen: Zeit 60 [offen]"],
-    ["Waschen: Start 12:30 [jetzt]", "Umladen: ca. 14:05 [offen]", "Trocknen: p7 [offen]"]]), zeige(ab13.map(tx13)));
+check("KP13 ablaufTexte gewuenscht: laufend die Restzeit, geplant der Start; Umladen um das Waschende; Trocknen danach (das Programm steht seit 0.21.1 darunter)",
+  gleich(ab13.map(tx13), [["Waschen: noch 42 min [jetzt]", "Umladen: ca. 10:42 [offen]", "Trocknen: danach [offen]"],
+    ["Waschen: Start 12:30 [jetzt]", "Umladen: ca. 14:05 [offen]", "Trocknen: danach [offen]"]]), zeige(ab13.map(tx13)));
 const mitStatus = (felder) => K.waescheAblauf([liste13[0], liste13[2]], { ...roh13, wm_a: { lage: { trocknen: { programm_name: "Zeit 60", trockner_key: "tr",
   trockner_name: "Trockner", nass_seit: "2026-12-17T08:40:00Z", ...felder } } } })[0];
 const nass13 = mitStatus({ status: "nass", platz: 2 }), um13 = mitStatus({ status: "umladen", strom_bis: "2026-12-17T10:00:00Z" }), weg13 = mitStatus({ status: "verfallen" });
 check("KP13 nass: gewaschen um 09:40, der Trockner ist frei, wenn er fertig ist (10:55), Platz 2",
-  gleich(tx13(nass13), ["Waschen: fertig 09:40 [erledigt]", "Umladen: Trockner frei ca. 10:55 · Platz 2 [jetzt]", "Trocknen: Zeit 60 [offen]"]), zeige(tx13(nass13)));
-check("KP13 umladen: jetzt, mit dem Ende der Frist; verfallen: verpasst",
+  gleich(tx13(nass13), ["Waschen: fertig 09:40 [erledigt]", "Umladen: Trockner frei ca. 10:55 · Platz 2 [jetzt]", "Trocknen: danach [offen]"]), zeige(tx13(nass13)));
+check("KP13 umladen: jetzt, mit dem Ende der Frist; verfallen: verpasst, Trocknen nicht gestartet; das Programm bleibt am Eintrag",
   gleich(tx13(um13)[1], "Umladen: jetzt, bis 11:00 [achtung]") && um13.schritt === "umladen" && gleich(tx13(weg13)[1], "Umladen: verpasst, Trockner wieder aus [verpasst]")
+    && gleich(tx13(weg13)[2], "Trocknen: nicht gestartet [offen]") && [nass13, um13, weg13].every((a) => a.programm === "Zeit 60")
     && gleich(tx13(mitStatus({ status: "nass" }))[1], "Umladen: Trockner frei ca. 10:55 [jetzt]")
     && gleich(K.ablaufTexte({ ...nass13, umladen: { ...nass13.umladen, trocknerFrei: null } }, Z13, J13)[1].zeile, "wartet auf den Trockner · Platz 2"),
   zeige([tx13(um13), tx13(weg13)]));
 const morgen13 = K.waescheAblauf([liste13[1]], { wm_b: { lage: { start_geplant: "2026-12-18T05:00:00Z", trocknen: { status: "gewuenscht", trockner_key: "tr" } } } })[0];
-check("KP13 geplant fuer morgen: Start morgen, ohne Dauer kein Waschende, ohne Programm \"Programm offen\"",
-  gleich(tx13(morgen13), ["Waschen: Start morgen 06:00 [jetzt]", "Umladen: nach dem Waschen [offen]", "Trocknen: Programm offen [offen]"]) && morgen13.trocknerName === "tr",
+check("KP13 geplant fuer morgen: Start morgen, ohne Dauer kein Waschende, ohne Programm keins (die Kachel sagt \"Trocknerprogramm offen\")",
+  gleich(tx13(morgen13), ["Waschen: Start morgen 06:00 [jetzt]", "Umladen: nach dem Waschen [offen]", "Trocknen: danach [offen]"]) && morgen13.trocknerName === "tr"
+    && morgen13.programm === "",
   zeige(tx13(morgen13)));
-const fremd13 = K.waescheAblauf(liste13, { wm_a: { lage: { trocknen: { status: "irgendwas" } } }, wm_b: { lage: { trocknen: null } } });
+const fremd13 = K.waescheAblauf(liste13, { wm_a: { lage: { trocknen: { status: "irgendwas" } } }, wm_b: { lage: { trocknen: null } }, tr: roh13.tr });
 check("KP13 ohne gueltigen Wunsch kein Eintrag; leere Eingaben geben eine leere Liste",
-  fremd13.length === 0 && gleich(K.waescheAblauf(null, null), []) && gleich(K.waescheAblauf(liste13, {}), []) && gleich(K.KETTE_STUFEN, ["gewuenscht", "nass", "umladen", "verfallen"]),
+  fremd13.length === 0 && gleich(K.waescheAblauf(null, null), []) && gleich(K.waescheAblauf(liste13, { tr: roh13.tr }), []) && gleich(K.KETTE_STUFEN, ["gewuenscht", "nass", "umladen", "verfallen"]),
   zeige(fremd13));
 const mu13 = K.mitUmladen(liste13, roh13);
 check("KP13 mitUmladen: der Trockner, der startet und eine Umladefrist hat, heisst umladen; die anderen bleiben dieselben, die Liste unberuehrt",
   gleich(mu13.map((g) => g.zustand), ["laeuft", "geplant", "umladen", "aus"]) && mu13[0] === liste13[0] && liste13[2].zustand === "startet", zeige(mu13.map((g) => g.zustand)));
 check("KP13 mitUmladen: ohne Frist bleibt startet; ohne Liste eine leere",
   K.mitUmladen(liste13, { tr: { lage: {} } })[2].zustand === "startet" && gleich(K.mitUmladen(null, null), []) && K.mitUmladen(liste13, null)[2].zustand === "startet");
+// Seit 0.21.1 (Betreiber 17.12.2026: das Programm fuer den Trockner auch sehen, wenn die Waschmaschine fertig ist): je Trockner, der
+// trocknet, ein Eintrag vor denen der Waschmaschinen, mit seinem Programm und der Restzeit; einer mit Umladefrist trocknet nicht, und
+// heisst eine Ladung fuer ihn noch "umladen", steht er nur bei ihr. waescheDa: Waschmaschine und Trockner.
+const tr13 = (zustand, lage, liste = [liste13[0], { ...liste13[2], zustand, restzeit_min: lage.restzeit_min }], wm = roh13.wm_a) =>
+  K.waescheAblauf(liste, { wm_a: wm, tr: { lage } });
+const laeuft13 = tr13("laeuft", { programm_name: "Schranktrocken", restzeit_min: 46.6, ende_erwartet: "2026-12-17T09:47:00Z" });
+check("KP13 Trockner trocknet: sein Eintrag zuerst, mit Programm und Restzeit; Waschen und Umladen erledigt",
+  gleich(laeuft13.map((a) => [a.status, a.wm, a.trockner, a.trocknerName, a.programm, a.schritt]), [["trocknet", "", "tr", "Trockner", "Schranktrocken", "trocknen"],
+    ["gewuenscht", "wm_a", "tr", "Trockner", "Zeit 60", "waschen"]])
+    && gleich(tx13(laeuft13[0]), ["Waschen: fertig [erledigt]", "Umladen: erledigt [erledigt]", "Trocknen: noch 47 min [jetzt]"])
+    && laeuft13[0].trocknen.ende === Date.parse("2026-12-17T09:47:00Z"), zeige(laeuft13.map(tx13)));
+const ohneRest13 = tr13("laeuft", {})[0], startet13 = tr13("startet", { programm_name: "Zeit 60" })[0];
+const umladenFuer13 = tr13("laeuft", { programm_name: "Zeit 60" }, undefined, { lage: { trocknen: { status: "umladen", trockner_key: "tr", programm_name: "Zeit 60" } } });
+check("KP13 Trockner: ohne Restzeit laeuft, ohne Frist startend startet; mit Frist (umladen) und fuer die Ladung, die noch umladen heisst, kein eigener Eintrag",
+  gleich(tx13(ohneRest13)[2], "Trocknen: läuft [jetzt]") && ohneRest13.programm === "" && gleich(tx13(startet13)[2], "Trocknen: startet [jetzt]")
+    && tr13("startet", { umladen_bis: "2026-12-17T10:00:00Z" }).every((a) => a.status !== "trocknet")
+    && K.waescheAblauf(K.mitUmladen(liste13, roh13), roh13).every((a) => a.status !== "trocknet")
+    && gleich(umladenFuer13.map((a) => a.status), ["umladen"])
+    && tr13("aus", {}).every((a) => a.status !== "trocknet") && tr13("fertig", {}).every((a) => a.status !== "trocknet"),
+  zeige([tx13(ohneRest13), tx13(startet13), umladenFuer13.map((a) => a.status)]));
+check("KP13 waescheDa: nur mit Waschmaschine und Trockner",
+  K.waescheDa(liste13) === true && K.waescheDa(liste13.filter((g) => g.profil !== "dryer")) === false
+    && K.waescheDa(liste13.filter((g) => g.profil !== "washer")) === false && K.waescheDa(null) === false && K.waescheDa([null, "x"]) === false);
 
 // KP14 Ueberschussgeraete: die Liste am Status von FOXdev, die Lage an der Auswahl, die Zeile in Ortszeit (seit 0.21.0)
 const K14 = [{ art: "geraete", entity_id: "sensor.fd_status", attribut: "devices", schluessel: "device_key" }];

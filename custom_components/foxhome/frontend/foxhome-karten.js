@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.21.0";
+export const VERSION = "0.21.1";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -273,6 +273,12 @@ export function rohGeraete(hass, katalog) {
 // hat Strom fuer diese Ladung) und verfallen (die Umladefrist ist um, der Trockner wieder aus). Laeuft der Trockner mit der Ladung an,
 // ist der Wunsch verbraucht und der Eintrag weg; ab da zeigt der Trockner seinen Lauf selbst. Gerechnet wird nur das Waschende eines
 // geplanten Laufs (Start plus Dauer), sonst gilt ende_erwartet.
+// Seit 0.21.1 (Betreiber 17.12.2026: das Programm fuer den Trockner auch sehen, wenn die Waschmaschine fertig ist) dazu je Trockner, der
+// trocknet, ein Eintrag mit dem Status "trocknet", vor denen der Waschmaschinen: mit dem Anlaufen ist der Wunsch verbraucht, und die
+// Ladung steht so weiter in der Kachel, mit dem Programm des Trockners (lage.programm_name), bis er fertig ist. Welche Waschmaschine sie
+// hatte, sagt FOXdev dann nicht mehr (kette_ladung ist mit dem Verbrauch leer, kern/geraete.py); der Eintrag nennt nur den Trockner.
+// Ein Trockner mit Umladefrist (startet mit umladen_bis, in der Karte "umladen", mitUmladen) trocknet nicht; heisst die Ladung fuer ihn
+// noch "umladen" (der Takt dazwischen), steht er nur bei ihr.
 export const KETTE_STUFEN = ["gewuenscht", "nass", "umladen", "verfallen"];
 export function waescheAblauf(liste, roh) {
   const alle = (Array.isArray(liste) ? liste : []).filter((g) => g && typeof g === "object");
@@ -302,19 +308,49 @@ export function waescheAblauf(liste, roh) {
         rest: rohZahl(g.restzeit_min) !== null ? rohZahl(g.restzeit_min) : rohZahl(lage.restzeit_min) },
       umladen: { bis: ms(t.strom_bis), nassSeit: ms(t.nass_seit), platz: rohZahl(t.platz),
         trocknerFrei: status === "nass" && tk ? ms(lageVon(tk).ende_erwartet) : null },
+      trocknen: null,
     });
   }
-  return aus;
+  const trocknen = [];
+  for (const g of alle) {
+    if (g.profil !== "dryer") continue;
+    const lage = lageVon(g.kennung);
+    const laeuft = g.zustand === "laeuft" || (g.zustand === "startet" && ms(lage.umladen_bis) === null);
+    if (!laeuft || aus.some((a) => a.trockner === g.kennung && a.status === "umladen")) continue;
+    trocknen.push({
+      wm: "", wmName: "", trockner: g.kennung, trocknerName: nameVon(g.kennung), programm: text(lage.programm_name) || text(g.programm) || "",
+      status: "trocknet", schritt: "trocknen", waschen: { zustand: "", laeuft: false, start: null, ende: null, rest: null },
+      umladen: { bis: null, nassSeit: null, platz: null, trocknerFrei: null },
+      trocknen: { zustand: text(g.zustand) || "", rest: rohZahl(g.restzeit_min) !== null ? rohZahl(g.restzeit_min) : rohZahl(lage.restzeit_min),
+        ende: ms(lage.ende_erwartet) },
+    });
+  }
+  return trocknen.concat(aus);
+}
+
+// Gibt es Waschmaschine und Trockner (seit 0.21.1)? Dann steht die Kachel Waesche immer da, ohne Ablauf mit "nichts zu trocknen";
+// sonst nur mit einem Ablauf. An den Profilen, wie waescheAblauf.
+export function waescheDa(liste) {
+  const alle = (Array.isArray(liste) ? liste : []).filter((g) => g && typeof g === "object");
+  return alle.some((g) => g.profil === "washer") && alle.some((g) => g.profil === "dryer");
 }
 
 // Die drei Schritte eines Ablaufs (waescheAblauf) als Woerter fuer die Kachel Waesche: je Schritt Titel, Zeile und Lage (erledigt,
 // jetzt, achtung, verpasst, offen). jetzt ist das Datum, gegen das startText "heute" und "morgen" waehlt. Knapp, jede Zeit einmal: das
-// Waschende steht beim Umladen, der Trockner im Titel des Ablaufs, beim Trocknen nur das Programm (es ist am Trockner einzustellen).
+// Waschende steht beim Umladen, der Trockner im Titel des Ablaufs. Das Programm steht seit 0.21.1 in einer eigenen Zeile unter den
+// Schritten (es ist am Trockner einzustellen; im blassen Schritt Trocknen war es leicht zu uebersehen), der Schritt sagt nur "danach",
+// nach verpasster Frist "nicht gestartet"; trocknet der Trockner (Status trocknet), sind Waschen und Umladen erledigt, und beim
+// Trocknen steht die Restzeit.
 export function ablaufTexte(a, zone, jetzt) {
   const w = (a && a.waschen) || {}, u = (a && a.umladen) || {};
   const da = (x) => x !== null && x !== undefined;
   const uhr = (x) => startText(zone, x, jetzt);
   const status = a ? a.status : "";
+  if (status === "trocknet") {
+    const tr = (a && a.trocknen) || {};
+    return [{ titel: "Waschen", zeile: "fertig", lage: "erledigt" }, { titel: "Umladen", zeile: "erledigt", lage: "erledigt" },
+      { titel: "Trocknen", zeile: da(tr.rest) ? `noch ${dauerText(tr.rest)}` : tr.zustand === "startet" ? "startet" : "läuft", lage: "jetzt" }];
+  }
   let waschen;
   if (status !== "gewuenscht") waschen = da(u.nassSeit) ? `fertig ${uhr(u.nassSeit)}` : "fertig";
   else if (w.laeuft) waschen = da(w.rest) ? `noch ${dauerText(w.rest)}` : w.zustand === "startet" ? "startet" : "läuft";
@@ -324,7 +360,7 @@ export function ablaufTexte(a, zone, jetzt) {
     : status === "umladen" ? (da(u.bis) ? `jetzt, bis ${uhr(u.bis)}` : "jetzt")
     : status === "nass" ? [da(u.trocknerFrei) ? `Trockner frei ca. ${uhr(u.trocknerFrei)}` : "wartet auf den Trockner", u.platz > 1 ? `Platz ${u.platz}` : ""].filter(Boolean).join(" · ")
     : "verpasst, Trockner wieder aus";
-  const trocknen = (a && a.programm) || "Programm offen";
+  const trocknen = status === "verfallen" ? "nicht gestartet" : "danach";
   const lagen = status === "gewuenscht" ? ["jetzt", "offen", "offen"] : status === "umladen" ? ["erledigt", "achtung", "offen"]
     : status === "nass" ? ["erledigt", "jetzt", "offen"] : ["erledigt", "verpasst", "offen"];
   return [{ titel: "Waschen", zeile: waschen, lage: lagen[0] }, { titel: "Umladen", zeile: umladen, lage: lagen[1] },
@@ -1948,9 +1984,11 @@ ha-card.fh.wand { zoom: var(--wand-zoom); }
 .laufkarte .lfuss { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; color: var(--leise); }
 .laufkarte .lfuss span { white-space: nowrap; }
 /* Die Kachel Waesche (seit 0.20.5): je Ablauf drei Schritte nebeneinander, der von jetzt in der Farbe seiner Lage, erledigte blau wie
-   fertig, offene blass. Die Zeile unter dem Schritt bricht um, statt abgeschnitten zu werden. Am Handy (schmal) stehen die Schritte
-   untereinander. */
-.waeschekachel { margin-bottom: 12px; }
+   fertig, offene blass. Die Zeile unter dem Schritt bricht um, statt abgeschnitten zu werden. Seit 0.21.1 neben der Tafel, halb so
+   breit wie das Raster: wie knapp sie steht, sagt ihre eigene Breite (Container wk), nicht die der Seite. Bis 460 px ohne die Symbole
+   der Schritte (am rechten iPad ist sie rund 290 px breit), bis 240 px untereinander. Unter den Schritten das Programm des Trockners,
+   so deutlich wie der Text. */
+.waeschekachel { container: wk / inline-size; min-width: 0; }
 .ablaeufe { display: grid; gap: 8px; }
 .ablauf { display: grid; gap: 6px; width: 100%; min-width: 0; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--rand);
   background: rgba(255,255,255,.03); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -1971,10 +2009,32 @@ ha-card.fh.wand { zoom: var(--wand-zoom); }
 .aschritt.jetzt, .aschritt.achtung, .aschritt.verpasst { opacity: 1; border-color: color-mix(in srgb, var(--g) 55%, transparent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--g) 22%, transparent); }
 .aschritt.jetzt small, .aschritt.achtung small, .aschritt.verpasst small { color: var(--g); font-weight: 650; }
-@container fh (max-width: 520px) { .aschritte { grid-template-columns: minmax(0, 1fr); } }
-/* Am Wandtablet in der ersten Spalte (seit 0.20.5): knapper, ohne Kopf und ohne die Symbole der Schritte, wie die Laufkarten dort; der
-   Titel des Ablaufs (Waschmaschine -> Trockner) sagt, worum es geht. In voller Groesse war die Kachel dort 225 bis 246 px hoch, die Seite
-   mit einer Laufkarte darunter 1099 und 1120 von 1050 px (Pruefstand heute/seite@1680 Wand, 17.12.2026). */
+.ablauf .aprog { font-size: .78rem; line-height: 1.3; color: var(--leise); }
+.ablauf .aprog b { color: var(--text); font-weight: 700; }
+@container wk (max-width: 460px) {
+  .ablauf { padding: 6px 8px; gap: 4px; }
+  .aschritte { gap: 4px; }
+  .aschritt { padding: 4px 6px; }
+  .aschritt .apunkt { display: none; }
+}
+/* Neben der Tafel am rechten iPad ist die Kachel rund 280 px breit: dort passte "Trocknen" nicht mehr in seinen Schritt (Pruefstand
+   fehler/uebersicht@1280, 17.12.2026). Bis 320 px darum enger und die Namen der Schritte etwas kleiner. */
+@container wk (max-width: 320px) {
+  .ablauf { padding: 5px 6px; }
+  .aschritte { gap: 3px; }
+  .aschritt { padding: 3px 4px; }
+  .aschritt b { font-size: .8rem; }
+}
+@container wk (max-width: 240px) { .aschritte { grid-template-columns: minmax(0, 1fr); } }
+/* Am Wandtablet steht die Kachel knapp in der ersten Spalte (seit 0.20.5; in voller Groesse war sie dort 225 bis 246 px hoch, die Seite
+   mit einer Laufkarte darunter 1099 und 1120 von 1050 px; Pruefstand heute/seite@1680 Wand, 17.12.2026): ohne Kopf, die Ablaeufe ohne
+   Rahmen, die Schritte ohne Symbol. */
+.laufspalte .waeschekachel { margin-bottom: 8px; padding: 8px 10px; }
+.laufspalte .waeschekachel > .kkopf { display: none; }
+.laufspalte .ablauf { padding: 0; gap: 4px; border: 0; background: none; }
+.laufspalte .aschritte { gap: 4px; }
+.laufspalte .aschritt { padding: 4px 6px; }
+.laufspalte .aschritt .apunkt { display: none; }
 /* Die Kachel Ueberschuss (seit 0.21.0): je Geraet eine Leiste wie die Heizung in der Kachel Raum; die Zeile bricht um, statt abgeschnitten
    zu werden, die drei Knoepfe gehen bei wenig Platz unter den Namen. */
 .ueberschusskachel { margin-bottom: 12px; }
@@ -1982,12 +2042,6 @@ ha-card.fh.wand { zoom: var(--wand-zoom); }
 .uegeraet .rhmodi { flex: 1 1 230px; }
 .uegeraet .rhmodi .rhknopf { flex: 1 1 auto; padding: 0 6px; }
 .laufspalte .ueberschusskachel { margin-bottom: 8px; padding: 8px 10px; }
-.laufspalte .waeschekachel { margin-bottom: 8px; padding: 8px 10px; }
-.laufspalte .waeschekachel > .kkopf { display: none; }
-.laufspalte .ablauf { padding: 0; gap: 4px; border: 0; background: none; }
-.laufspalte .aschritte { gap: 4px; }
-.laufspalte .aschritt { padding: 4px 6px; }
-.laufspalte .aschritt .apunkt { display: none; }
 /* Seit 0.18.79 bricht die Zeile um (10.12.2026, am rechten iPad; die
    geplante Spuelmaschine stand als schmale Spalte "S...", "1h ...", der Grund Wort fuer Wort untereinander, daneben breit "Start
    morgen 08:00 · fertig morgen 08:59"). Mit der Tafel steht der Plan in der rechten Haelfte der Wand neben dem Verbrauch, gut 350 px
@@ -2565,9 +2619,14 @@ b.blau { color: var(--blau); }
 .fh.spalte .held:has(> .tafelplatz) .kkopf { padding-right: 0; }
 /* Die Felder darunter nur mit dem Namen (Betreiber 08.12.), so deutlich wie sonst der Zustand. */
 .statusreihe > button.nurname span { color: var(--text); font-size: .74rem; font-weight: 650; }
-/* B: die Kachel auf der Seite FOXdev, ueber die ganze Breite des Rasters. */
-.tafelkachel { grid-column: 1 / -1; }
+/* B: die Kachel auf der Seite FOXdev, bis 0.21.0 ueber die ganze Breite des Rasters, seit 0.21.1 in der Reihe mit der Waesche (links
+   sie, rechts die Tafel, je halb so breit; allein ueber die ganze Breite; am Handy untereinander). */
+.tafelreihe { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+@container fh (min-width: 560px) { .tafelreihe { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tafelreihe > :only-child { grid-column: 1 / -1; } }
+.tafelkachel { min-width: 0; }
 .tafelkachel .tafelplatz { max-width: 560px; margin: 6px auto 0; }
+/* Am rechten iPad mit Waesche und Tafel (seit 0.21.1, _teile): Plan neben Verbrauch auch unter 640 px, darunter die Reihe. */
+.raster.zwei.paar { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .spalten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
 @container fh (min-width: 640px) { .spalten { grid-template-columns: repeat(2, minmax(0, 1fr)); } .einpassen .spalten > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 /* Seit 0.18.32 vier Spalten erst ab 2200 px (bis 0.18.31 ab 1180 px; 15.11.: am Mac groesser):
@@ -7883,27 +7942,52 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   // Karte wie in der Zentrale (_laeuftKarten). Am Wandtablet stehen die Karten als erste von drei Spalten neben Plan und Verbrauch:
   // unter dem Bild waere die Seite dort hoeher als der Bildschirm (im Pruefstand mit einem laufenden Geraet 1253 von 1050 px).
   // Seit 0.18.76 unter dem Verbrauch die Anzeigetafel (_tafelKachel), ueber die ganze Breite des Rasters.
-  // Seit 0.20.5 steht am Wandtablet auch die Waesche in dieser Spalte, ueber dem, was laeuft: unter dem Bild ueber die ganze Breite war
-  // die Seite dort 1245 von 1050 px hoch (Pruefstand heute/seite@1680 Wand, 17.12.2026). Seit 0.21.0 nach ihr die Ueberschussgeraete.
+  // Seit 0.20.5 steht am Wandtablet auch die Waesche in dieser Spalte, ueber dem, was laeuft (unter dem Bild ueber die ganze Breite war
+  // die Seite dort 1245 von 1050 px hoch), seit 0.21.0 nach ihr die Ueberschussgeraete. Sonst steht die Waesche seit 0.21.1 (Betreiber
+  // 17.12.2026, B) links neben der Tafel (_tafelReihe) und immer. Am Wandtablet bleibt sie in der Spalte und steht nur mit einem Ablauf
+  // (waescheWand, _stuecke): allein unter Plan und Verbrauch, mit "nichts zu trocknen", war die Seite dort 1197 von 1050 px hoch, mit
+  // Ablauf bis 1273 (Pruefstand tag/seite@1680 Wand und heute/seite@1680 Wand, 17.12.2026). Die Tafel steht dort allein ueber die ganze
+  // Breite, wie bis 0.21.0.
   _inhalt(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    if ((t.laeuft || t.waesche || t.ueberschuss) && wandTablet() > 0) {
-      return `${t.held}<div class="raster drei"><div class="laufspalte">${t.waesche}${t.ueberschuss}${t.laeuft}</div>${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    if (wandTablet() > 0) {
+      const waesche = t.waescheWand, reihe = this._tafelReihe({ ...t, waesche: "" });
+      if (t.laeuft || waesche || t.ueberschuss) {
+        return `${t.held}<div class="raster drei"><div class="laufspalte">${waesche}${t.ueberschuss}${t.laeuft}</div>${t.plan}${t.verbrauch}${reihe}</div>`;
+      }
+      return `${t.held}<div class="raster zwei">${t.plan}${t.verbrauch}${reihe}</div>`;
     }
-    return `${t.held}${t.waesche}${t.ueberschuss}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>`;
+    return `${t.held}${t.ueberschuss}${t.laeuft}<div class="raster zwei">${t.plan}${t.verbrauch}${this._tafelReihe(t)}</div>`;
   }
 
   // An der Wand aus zwei iPads (seit 0.14.0): links das Bild mit den Geraeten (seit 0.18.9 darunter, was laeuft), rechts Plan und
-  // Verbrauch heute, seit 0.18.76 darunter die Anzeigetafel.
+  // Verbrauch heute, seit 0.18.76 darunter die Anzeigetafel, seit 0.21.1 links neben ihr die Waesche (bis dahin links unter dem Bild).
+  // Mit beiden steht rechts ein Paar ueber dem anderen (Klasse paar): Plan neben Verbrauch, darunter Waesche neben Tafel, so wie bis
+  // 0.21.0 Plan neben Verbrauch ueber der Tafel. Ohne paar rutschte der Verbrauch unter den Plan: die halbe Tafel ist niedriger als die
+  // ganze, die Seite passt dann schon in 1,35, und dort ist die Haelfte schmaler als die 640 px fuer zwei Spalten (Pruefstand
+  // fehler/uebersicht@1280, 17.12.2026).
   _teile(w, katalog, uhr) {
     const t = this._stuecke(w, katalog, uhr);
-    return { links: `${t.held}${t.waesche}${t.ueberschuss}${t.laeuft}`, rechts: `<div class="raster zwei">${t.plan}${t.verbrauch}${t.tafel}</div>` };
+    return { links: `${t.held}${t.ueberschuss}${t.laeuft}`,
+      rechts: `<div class="raster zwei${t.waesche && t.tafel ? " paar" : ""}">${t.plan}${t.verbrauch}${this._tafelReihe(t)}</div>` };
+  }
+
+  // Die Reihe unter Plan und Verbrauch (seit 0.21.1; Betreiber 17.12.2026: die Planung der Waesche "neben der Anzeigetafel", B): links die
+  // Waesche, rechts die Tafel, je halb so breit wie das Raster, am Handy untereinander. Fehlt eine, steht die andere allein ueber die
+  // ganze Breite; ohne beide keine Reihe.
+  _tafelReihe(t) {
+    return t.waesche || t.tafel ? `<div class="tafelreihe">${t.waesche}${t.tafel}</div>` : "";
   }
 
   _stuecke(w, katalog, uhr) {
     const roh = rohGeraete(this._hass, katalog);
-    const liste = mitUmladen(geraete(w), roh);
-    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), waesche: this._waescheKachel(liste, roh, uhr),
+    const liste = mitUmladen(geraete(w), roh), ablaeufe = waescheAblauf(liste, roh);
+    // Am Wandtablet (_inhalt) die Waesche ohne die Eintraege der Trockner, die trocknen: ihre Laufkarte steht dort in derselben Spalte, mit
+    // Programm und Restzeit (mit beiden war die Seite 1153 und 1154 von 1050 px hoch, Pruefstand heute/seite@1680 Wand, 17.12.2026). Ohne
+    // einen anderen Ablauf steht sie dort nicht.
+    const wand = wandTablet() > 0 ? ablaeufe.filter((a) => a.status !== "trocknet") : [];
+    return { held: this._geraeteHeld(w, liste, katalog, uhr, true), waesche: this._waescheKachel(liste, ablaeufe, uhr),
+      waescheWand: wand.length ? this._waescheKachel(liste, wand, uhr) : "",
       ueberschuss: this._ueberschussKachel(katalog), laeuft: this._laeuftKarten(liste, roh, uhr),
       plan: this._planKachel(liste, roh, uhr), verbrauch: this._verbrauchKachel(liste, uhr), tafel: this._tafelKachel() };
   }
@@ -7929,25 +8013,30 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
   }
 
   // Die Waesche (seit 0.20.5, Betreiber 17.12.2026): je Waschmaschine mit dem Wunsch "danach trocknen" der Ablauf Waschen -> Umladen ->
-  // Trocknen (waescheAblauf, ablaufTexte), der Schritt von jetzt hervorgehoben; umladen gelb wie geplant, verpasst rot. Ohne Wunsch keine
-  // Kachel. Sie steht unter dem Bild ueber die ganze Breite, an der Wand links; ein Tipp auf einen Ablauf oeffnet das Popup der Waschmaschine.
-  _waescheKachel(liste, roh, uhr) {
-    const ablaeufe = waescheAblauf(liste, roh);
-    if (!ablaeufe.length) return "";
+  // Trocknen (waescheAblauf, ablaufTexte), der Schritt von jetzt hervorgehoben; umladen gelb wie geplant, verpasst rot. Seit 0.21.1
+  // (Betreiber 17.12.2026, B) links neben der Tafel (_tafelReihe) und immer, wo es Waschmaschine und Trockner gibt (waescheDa): ohne
+  // Ablauf mit "nichts zu trocknen" (am Wandtablet nur mit Ablauf, in der ersten Spalte: _stuecke, _inhalt). Unter den Schritten das Programm des Trockners, auch nach dem Waschen, und solange er trocknet, im
+  // Eintrag des Trockners. Ein Tipp auf einen Ablauf oeffnet das Popup der Waschmaschine, beim Eintrag eines Trockners seines.
+  _waescheKachel(liste, ablaeufe, uhr) {
+    if (!ablaeufe.length && !waescheDa(liste)) return "";
     const symbole = ["waschmaschine", "vor", "trockner"];
     const zeilen = ablaeufe.map((a) => {
       const schritte = ablaufTexte(a, this._zone, uhr.datum).map((s, i) => `<li class="aschritt ${s.lage}" data-schritt="${i + 1}">`
         + `<span class="apunkt">${ic(symbole[i])}</span><div><b>${schutz(s.titel)}</b><small>${schutz(s.zeile)}</small></div></li>`).join("");
       const titel = [a.wmName, a.trocknerName].filter(Boolean).join(" → ");
-      return `<button type="button" class="ablauf ${schutz(a.status)}" data-anzeige="geraet" data-wert="${schutz(a.wm)}" data-ablauf="${schutz(a.wm)}"`
+      const geraet = a.wm || a.trockner;
+      const programm = a.programm ? `<span class="aprog">Trocknerprogramm: <b>${schutz(a.programm)}</b></span>`
+        : a.status === "trocknet" ? "" : `<span class="aprog">Trocknerprogramm offen</span>`;
+      return `<button type="button" class="ablauf ${schutz(a.status)}" data-anzeige="geraet" data-wert="${schutz(geraet)}" data-ablauf="${schutz(geraet)}"`
         + ` aria-haspopup="dialog" aria-label="${schutz(`${titel}: ${a.status === "umladen" ? "jetzt umladen" : a.schritt}`)}">`
-        + `<span class="atitel">${schutz(titel)}</span><ol class="aschritte">${schritte}</ol></button>`;
+        + `<span class="atitel">${schutz(titel)}</span><ol class="aschritte">${schritte}</ol>${programm}</button>`;
     });
-    return `<div class="kachel waeschekachel">${this._kopf("trockner", "Wäsche", "Waschen → Umladen → Trocknen")}<div class="ablaeufe">${zeilen.join("")}</div></div>`;
+    const inhalt = zeilen.length ? `<div class="ablaeufe">${zeilen.join("")}</div>` : `<div class="leer">nichts zu trocknen</div>`;
+    return `<div class="kachel waeschekachel">${this._kopf("trockner", "Wäsche", "Waschen → Umladen → Trocknen")}${inhalt}</div>`;
   }
 
   // B der Anzeigetafel (seit 0.18.76, Abschnitt vor dieser Klasse): eine Kachel mit Namen und Hinweisen zur Tafel; ohne ihre Karte mit
-  // version 2 keine.
+  // version 2 keine. Seit 0.21.1 rechts neben der Waesche (_tafelReihe).
   _tafelKachel() {
     if (!tafelBereit()) return "";
     return `<div class="kachel tafelkachel">${this._kopf("ring", "Anzeigetafel", "wie im Esszimmer")}<div class="tafelplatz" data-tafel="seite" data-eigen></div></div>`;
