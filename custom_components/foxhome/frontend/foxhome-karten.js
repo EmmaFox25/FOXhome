@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.20.3";
+export const VERSION = "0.20.4";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -7875,8 +7875,8 @@ class FoxhomeHausCard extends mitFeldern(FoxhomeKarte) {
   // geht nur durch Halten; nicht erreichbar -> nichts.
   // Ein Tipp auf ein Geraet der Kachel Raum (seit 0.18.53): Licht und Schalter schalten, Rollladen und
   // Heizung oeffnen ein Popup mit ihrer Steuerung.
-  // Licht und Schalter des Raums: aus ein Tipp an, an nur gehalten aus (aus: true kommt aus _haltEnde), am Zustand von jetzt und nur
-  // solche, die der Raum zeigt (ausschalten nur durch Halten, wie bei den anderen Knoepfen); der Rechner, die
+  // Licht und Schalter des Raums: aus ein Tipp an; an schaltet ein Schalter nur gehalten aus (aus: true kommt aus _haltEnde), ein Licht
+  // seit 0.20.4 mit einem Tipp; am Zustand von jetzt und nur solche, die der Raum zeigt; der Rechner, die
   // Heizung und der Rollladen oeffnen ein Fenster nur mit ihrer Steuerung (einzeln).
   _raumGeraet(wert, knopf, aus = false) {
     const i = String(wert).indexOf(":"), art = String(wert).slice(0, i), id = String(wert).slice(i + 1);
@@ -7886,9 +7886,13 @@ class FoxhomeHausCard extends mitFeldern(FoxhomeKarte) {
     if (art === "licht") {
       const l = r.lichter.find((x) => x.id === id), s = this._hass.states[id];
       if (!l || !s || !["on", "off"].includes(s.state)) return;
-      if (aus) { if (s.state === "on") this._feldRufen("light", "turn_off", { entity_id: id }); }
-      else if (s.state === "off") this._feldRufen("light", "turn_on", { entity_id: id });
-      else this._hinweisSetzen(`${HALTEN_WORTE.turn_off}: gedrückt halten, bis das Feld voll ist.`, id);
+      // Seit 0.20.4 (17.12.2026) schaltet ein Tipp ein Licht um, auch aus, ohne Halten (siehe _raumHeld); gehalten (aus) nur aus, nie ein.
+      // Ein zweiter Tipp aufs selbe Licht binnen POPUP_ZEITEN.sperre_ms geht ins Leere (wie im Fenster): ein Doppeltipp schaltet nicht hin
+      // und gleich zurueck.
+      const sperre = this._lichtSperre || (this._lichtSperre = {}), jetzt = Date.now();
+      if (jetzt < (sperre[id] || 0) || (aus && s.state !== "on")) return;
+      sperre[id] = jetzt + POPUP_ZEITEN.sperre_ms;
+      this._feldRufen("light", s.state === "on" ? "turn_off" : "turn_on", { entity_id: id });
       return;
     }
     if (art === "schalter") {
@@ -8025,11 +8029,12 @@ class FoxhomeHausCard extends mitFeldern(FoxhomeKarte) {
     const feuchte = r.feuchten.length ? `${komma(mitte(r.feuchten), 0)} % Feuchte` : "";
     const knoepfe = geraete.map((g) => {
       // Was an ist, schaltet nur durch Halten aus (seit 0.18.53, wie bei den anderen Knoepfen);
-      // beim Halten fuellt sich die Kachel, ein kurzer Tipp zeigt "halten".
-      const halten = g.direkt && g.an, h = halten && this._halt && this._halt.schloss === g.ziel ? this._halt : null;
+      // beim Halten fuellt sich die Kachel, ein kurzer Tipp zeigt "halten". Seit 0.20.4 (17.12.2026, auf Wunsch des Betreibers) nicht
+      // ein Licht: das ist schnell wieder an, ein Tipp schaltet es aus; Schalter, also Geraete, halten weiter.
+      const halten = g.direkt && g.an && g.art !== "licht", h = halten && this._halt && this._halt.schloss === g.ziel ? this._halt : null;
       const wort = (halten && this._feldWort(true, g.id)) || g.wert;
       return `<button type="button" class="gruppe g-${g.art}${g.an ? " an" : ""}${g.rot ? " rot" : ""}${halten ? " halten" : ""}${h ? " haelt" : ""}${h && h.voll ? " voll" : ""}${this._sendet === g.id ? " sendet" : ""}" data-anzeige="raumgeraet" data-wert="${schutz(g.ziel)}"${halten ? ` data-halten="turn_off" style="--halten:${POPUP_ZEITEN.halten_ms}ms"` : ""}
-      ${g.direkt ? `aria-pressed="${Boolean(g.an)}"` : 'aria-haspopup="dialog"'} aria-label="${schutz(`${g.name}: ${g.wert}${halten ? " – zum Ausschalten gedrückt halten" : g.direkt ? " – tippen zum Einschalten" : ""}`)}"><span class="gsymbol">${ic(g.symbol)}</span><b>${schutz(g.name)}</b><small>${schutz(wort)}</small></button>`;
+      ${g.direkt ? `aria-pressed="${Boolean(g.an)}"` : 'aria-haspopup="dialog"'} aria-label="${schutz(`${g.name}: ${g.wert}${halten ? " – zum Ausschalten gedrückt halten" : g.direkt ? (g.an ? " – tippen zum Ausschalten" : " – tippen zum Einschalten") : ""}`)}"><span class="gsymbol">${ic(g.symbol)}</span><b>${schutz(g.name)}</b><small>${schutz(wort)}</small></button>`;
     });
     const eck = temp ? `<div class="eckwert">${ic("thermometer")}<div><b>${schutz(temp)}</b><span>Raum</span></div></div>` : "";
     return this._held(`${this._kopf("haus", r.name, feuchte || `${geraete.length} Geräte`)}
