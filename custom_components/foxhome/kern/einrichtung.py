@@ -84,6 +84,11 @@ HAUPT_DASHBOARD = "dashboard"  # Text: der Pfad des Dashboards ("/<pfad>"); die 
 # 1.6 auch die Speicher-Einstellung, mit Speichern ist er Pflicht.
 HAUPT_LADEZIEL = SE.OPT_LADEZIEL
 NETZ = "netz_w"
+# Seit 0.22.1 (18.12.2026): zaehlt der Netzzaehler den Bezug negativ (nachts im Minus), dreht FOXhome sein Vorzeichen um. Ein Schalter
+# im Dialog Neu konfigurieren gleich unter der Netzleistung; gespeichert wird nur True (netz_umgedreht). Er gilt fuer die Netzleistung
+# und ihre Phasen, beim Lesen (katalog.py -> kern/lesen.zahl: Karte, Aufnahme, Ueberschuss) und in der Bilanz (kern/haus_bilanz.py
+# ueber die Speicher-Einstellung); die Zaehlerstaende (kWh) zaehlen ohne Vorzeichen.
+NETZ_UMGEDREHT = "netz_umgedreht"
 # Was FOXhome im Haupteintrag nur liest (seit 4b, fuenftem Teil), Rolle -> Domaene; die Rollen heissen wie im Katalog
 HAUPT_GELESEN: Mapping[str, str] = MappingProxyType({
     # der Netzzaehler: Leistung (+ Bezug), je Phase, die Zaehlerstaende von Bezug und Einspeisung
@@ -776,7 +781,7 @@ def speicher_aus_liste(roh: Any, nummer: int) -> Optional[Teil]:
 # (HAUPT_GELESEN). Alle frei: Die Leser lesen den Haupteintrag mit get, ohne Handy meldet FOXcar nicht, ohne Pfad bleiben die Links der
 # Meldungen bei ihrer Vorgabe. Weitere Rollen (die Preise des Verlaufs; der Kern kennt keinen Preis, H03) reicht der Dialog als zusatz
 # herein.
-HAUPT_FELDER: Tuple[str, ...] = (HANDYS, HAUPT_DASHBOARD) + tuple(HAUPT_GELESEN)
+HAUPT_FELDER: Tuple[str, ...] = (HANDYS, HAUPT_DASHBOARD) + tuple(HAUPT_GELESEN) + (NETZ_UMGEDREHT,)  # der Schalter seit 0.22.1
 NOTIFY = "notify."  # ein Handy darf mit dem Vorsatz des Dienstes kommen ("notify.<name>"), gespeichert wird es ohne
 
 
@@ -821,6 +826,11 @@ def haupt_pruefen(eingabe: Mapping[str, Any], zusatz: Mapping[str, str] = Mappin
     return fehler
 
 
+def netz_umgedreht(haupt: Optional[Mapping[str, Any]]) -> bool:
+    """Ob der Haupteintrag das Vorzeichen des Netzzaehlers umdreht (seit 0.22.1, NETZ_UMGEDREHT): nur ein gespeichertes True."""
+    return (haupt or {}).get(NETZ_UMGEDREHT) is True
+
+
 def haupt_daten(eingabe: Mapping[str, Any], alt: Optional[Mapping[str, Any]] = None, zusatz: Iterable[str] = ()) -> Dict[str, Any]:
     """Die Daten des Haupteintrags aus einer geprueften Eingabe, wie eintrag_daten sie speichert: die Handys als Liste (_handys), der Pfad
     ohne Rand, je Rolle (HAUPT_GELESEN und zusatz) die Entitaet; ein leeres Feld faellt weg. Was der Dialog nicht kennt, bleibt aus alt
@@ -837,6 +847,8 @@ def haupt_daten(eingabe: Mapping[str, Any], alt: Optional[Mapping[str, Any]] = N
     for rolle in rollen:
         if eingabe.get(rolle) not in (None, ""):
             daten[rolle] = str(eingabe[rolle])
+    if eingabe.get(NETZ_UMGEDREHT) is True:  # seit 0.22.1; aus faellt er weg wie ein leeres Feld
+        daten[NETZ_UMGEDREHT] = True
     ziel = ladeziel(eingabe.get(HAUPT_LADEZIEL))
     if ziel is not None:
         daten[HAUPT_LADEZIEL] = ziel

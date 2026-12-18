@@ -63,7 +63,9 @@ def versuche(f, *args, **kw):
 PREISE = dict(VQ.PREIS_ROLLEN)
 H0 = E.mit_geraeten(bestand.haushalt(), ())
 DATEN0 = E.eintrag_daten(H0)
-FELDER = [E.HANDYS, E.HAUPT_DASHBOARD] + list(E.HAUPT_GELESEN) + list(PREISE)
+# seit 0.22.1 gleich unter der Netzleistung der Schalter fuer ihr Vorzeichen (E.NETZ_UMGEDREHT)
+FELDER = [E.HANDYS, E.HAUPT_DASHBOARD] + [f for r in E.HAUPT_GELESEN for f in ((r, E.NETZ_UMGEDREHT) if r == E.NETZ else (r,))]
+FELDER += list(PREISE)
 # Eine Eingabe, die stimmt: je Rolle eine Entitaet ihrer Domaene (Namen der Pruefung), zwei Handys, ein Pfad
 GUT = {E.HANDYS: ["mobile_app_probe_eins", "mobile_app_probe_zwei"], E.HAUPT_DASHBOARD: "/probe-dashboard",
        **{rolle: f"{dom}.probe_{rolle}" for rolle, dom in {**E.HAUPT_GELESEN, **PREISE}.items()}}
@@ -116,9 +118,9 @@ def konfig(s, feld, wert):
 # ---------------------------------------------------------------------------------------------------------------------
 # DH01 bis DH04: das Modell
 # ---------------------------------------------------------------------------------------------------------------------
-check("DH01 die Felder des Haupteintrags: die Handys, der Pfad, dann was FOXhome nur liest (HAUPT_GELESEN, neun Rollen); die Preise "
-      "bleiben ausserhalb des Kerns (verlauf_quellen.PREIS_ROLLEN)",
-      E.HAUPT_FELDER == (E.HANDYS, E.HAUPT_DASHBOARD) + tuple(E.HAUPT_GELESEN) and len(E.HAUPT_GELESEN) == 9
+check("DH01 die Felder des Haupteintrags: die Handys, der Pfad, dann was FOXhome nur liest (HAUPT_GELESEN, neun Rollen), seit 0.22.1 "
+      "der Schalter fuer das Vorzeichen des Netzzaehlers; die Preise bleiben ausserhalb des Kerns (verlauf_quellen.PREIS_ROLLEN)",
+      E.HAUPT_FELDER == (E.HANDYS, E.HAUPT_DASHBOARD) + tuple(E.HAUPT_GELESEN) + (E.NETZ_UMGEDREHT,) and len(E.HAUPT_GELESEN) == 9
       and not set(PREISE) & set(E.HAUPT_FELDER) and PREISE == {"arbeitspreis": "sensor", "grundpreis": "input_number"},
       f"{E.HAUPT_FELDER} {PREISE}")
 
@@ -195,14 +197,15 @@ HASS_HANDYS = ["mobile_app_probe_tablet", "notify", "send_message", "persistent_
 e5 = eintrag()
 form5, f5 = versuche(asyncio.run, dialog(e5, neuer_hass(HASS_HANDYS)).async_step_reconfigure())
 s5 = schema(form5 or {})
-check("DH05 das Formular: Schritt reconfigure mit den Feldern in ihrer Reihenfolge (Handys, Pfad, die gelesenen Rollen, die Preise); die "
+check("DH05 das Formular: Schritt reconfigure mit den Feldern in ihrer Reihenfolge (Handys, Pfad, die gelesenen Rollen, unter der "
+      "Netzleistung seit 0.22.1 der Schalter fuer ihr Vorzeichen, die Preise); die "
       "Handys eine Mehrfachauswahl mit eigenem Wert, zuerst die gespeicherten, dann HAs notify-Dienste ohne die allgemeinen (sortiert); "
       "der Pfad Text; jede Rolle eine Entitaet ihrer Domaene; vorgeschlagen der gespeicherte Haupteintrag, ohne Fehler",
       f5 is None and (form5 or {}).get("type") == "form" and form5.get("step_id") == "reconfigure" and list(s5) == FELDER
       and type(s5.get(E.HANDYS)).__name__ == "SelectSelector" and konfig(s5, E.HANDYS, "multiple") is True
       and konfig(s5, E.HANDYS, "custom_value") is True
       and konfig(s5, E.HANDYS, "options") == GESPEICHERT + ["mobile_app_probe_alt", "mobile_app_probe_tablet"]
-      and type(s5.get(E.HAUPT_DASHBOARD)).__name__ == "TextSelector"
+      and type(s5.get(E.HAUPT_DASHBOARD)).__name__ == "TextSelector" and type(s5.get(E.NETZ_UMGEDREHT)).__name__ == "BooleanSelector"
       and all(type(s5.get(r)).__name__ == "EntitySelector" and konfig(s5, r, "domain") == dom
               for r, dom in {**E.HAUPT_GELESEN, **PREISE}.items())
       and vorschlag(form5) == DATEN0 and not form5.get("errors"),

@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.22.0";
+export const VERSION = "0.22.1";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -188,10 +188,16 @@ export function rohZahl(x) {
 export function zahl(zustand, attribute, g) {
   const v = rohZahl(zustand);
   if (v === null) return null;
-  if (!g.einheit) return v;
+  if (!g.einheit) return vorzeichen(v, g);
   const einheit = (attribute && attribute.unit_of_measurement) || g.einheit_ohne_angabe || null;
   const faktor = einheit ? (UMRECHNUNG[g.einheit] || {})[einheit] : undefined;
-  return faktor === undefined ? null : v * faktor;
+  return faktor === undefined ? null : vorzeichen(v * faktor, g);
+}
+
+// Seit 0.22.1 wie kern/lesen._vorzeichen: zaehlt die Quelle andersherum (im Katalog umgedreht, der Netzzaehler mit dem Schalter der
+// Einrichtung), dreht die Karte das Vorzeichen um; eine Null bleibt 0.
+function vorzeichen(v, g) {
+  return g && g.umgedreht === true && v !== 0 ? -v : v;
 }
 
 export function text(x) {

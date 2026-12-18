@@ -265,6 +265,22 @@ check("KP14 ueberschussZeile: laeuft seit (Ortszeit), Mindestlauf und Pause mit 
     "Schalter nicht erreichbar"])
     && gleich(K.UEBERSCHUSS_WAHLEN.map(([w]) => w), ["aus", "an", "ueberschuss"]), zeige(zeilen14));
 
+// KP15 Seit 0.22.1: das Vorzeichen des Netzzaehlers (im Katalog umgedreht, der Schalter der Einrichtung)
+const gU = { einheit: "W", umgedreht: true }, gP = { einheit: "W", einheit_ohne_angabe: "W", umgedreht: true };
+const v15 = [K.zahl("500", { unit_of_measurement: "W" }, gU), K.zahl("-1.2", { unit_of_measurement: "kW" }, gU),
+  K.zahl("0", { unit_of_measurement: "W" }, gU), K.zahl("unavailable", {}, gU), K.zahl("300", {}, gP),
+  K.zahl("500", { unit_of_measurement: "W" }, { einheit: "W" }), K.zahl("500", { unit_of_measurement: "W" }, { einheit: "W", umgedreht: false }),
+  K.zahl("5", { unit_of_measurement: "VA" }, gU)];
+check("KP15 zahl mit umgedreht: das Vorzeichen andersherum nach der Umrechnung (kW zu W), eine Null bleibt 0 (nicht -0), ohne Wert und mit "
+  + "unbekannter Einheit nichts; ohne den Schalter wie immer",
+  gleich(v15, [-500, 1200, 0, null, -300, 500, 500, null]) && !Object.is(v15[2], -0), zeige(v15));
+const kat15 = [{ name: "netz_w", entity_id: "sensor.probe_netz", art: "zahl", einheit: "W", umgedreht: true },
+  { name: "haus_w", entity_id: "sensor.probe_haus", art: "zahl", einheit: "W" }];
+const w15 = K.messwerte({ states: { "sensor.probe_netz": { state: "-750", attributes: { unit_of_measurement: "W" } },
+  "sensor.probe_haus": { state: "400", attributes: { unit_of_measurement: "W" } } } }, kat15);
+check("KP15 messwerte: die Karte liest den umgedrehten Netzzaehler wie FOXhome (Einspeisung wird Bezug), andere Groessen nicht",
+  w15.netz_w === 750 && w15.haus_w === 400, zeige(w15));
+
 for (const f of fehler) console.log(f);
 console.log(`${zahl - fehler.length} von ${zahl} bestanden`);
 process.exitCode = fehler.length ? 1 : 0;

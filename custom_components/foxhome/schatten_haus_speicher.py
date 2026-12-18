@@ -265,7 +265,8 @@ def bilanz_einstellung(zustaende: Any, e: SE.Einstellung, lesen: SE.Lesen, jetzt
     """S5: die Bilanz eines Takts mit dem Netzzaehler der Einstellung und je Speicher einem Schnappschuss aus seinen
     Entitaeten (kern/speicher_eigenschaften.schnappschuesse); Summen und gewichteten Ladestand rechnet HomeAssistantLiveData wie FOXcore
     aus seinen Geraeten. Rueckfall sind Zaehler und Vorlage der privaten Datei (LIVE_SOURCES, seit Stufe 6b), sonst keiner."""
-    eintrag = types.SimpleNamespace(options={"foxdure": {"p1_meter_entity_id": e.netz}})
+    # seit 0.22.1 mit dem Vorzeichen der Einrichtung (kern/haus_bilanz._netzleistung)
+    eintrag = types.SimpleNamespace(options={"foxdure": {"p1_meter_entity_id": e.netz, "p1_meter_umgedreht": e.netz_umgedreht}})
     return HB.HomeAssistantLiveData(zustaende, eintrag, HB.Speicherliste(SE.schnappschuesse(e, lesen))).takt(jetzt)
 
 

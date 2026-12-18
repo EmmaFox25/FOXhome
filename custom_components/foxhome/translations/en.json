@@ -12,6 +12,7 @@
           "handys": "Phones",
           "dashboard": "Dashboard path",
           "netz_w": "Grid power",
+          "netz_umgedreht": "Invert grid power",
           "netz_l1_w": "Grid power phase L1",
           "netz_l2_w": "Grid power phase L2",
           "netz_l3_w": "Grid power phase L3",
@@ -27,7 +28,8 @@
         "data_description": {
           "handys": "The notify services of the phones FOXhome notifies (the first one gets the notifications).",
           "dashboard": "The path of the dashboard, starting with /. Notifications link its views (FOXcar, FOXdev).",
-          "netz_w": "The grid meter: power in W, + import, − export. The house and storage calculation uses it too; with storages it is required.",
+          "netz_w": "The grid meter: power in W or kW, + import, − export (if it counts the other way round: the switch below). The house and storage calculation uses it too; with storages it is required.",
+          "netz_umgedreht": "Turn on if the meter counts import as negative (below zero at night). FOXhome then inverts the sign of grid power and its phases, for the cards and for the balance.",
           "netz_l1_w": "The power of phase L1 in W.",
           "netz_l2_w": "The power of phase L2 in W.",
           "netz_l3_w": "The power of phase L3 in W.",

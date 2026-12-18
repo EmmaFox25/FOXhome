@@ -149,9 +149,11 @@ def speicher_optionen(entry: Any) -> Dict[str, Any]:
     teile = E.haushalt_aus_eintrag(None, (getattr(entry, "subentries", None) or {}).values()).von(E.SPEICHER)
     if traegt_netz(entry):
         daten = getattr(entry, "data", None) or {}
-        optionen = {k: v for k, v in optionen.items() if k not in (SE.OPT_NETZ, SE.OPT_LADEZIEL)}
+        optionen = {k: v for k, v in optionen.items() if k not in (SE.OPT_NETZ, SE.OPT_LADEZIEL, SE.OPT_NETZ_UMGEDREHT)}
         if teile and daten.get(E.NETZ) not in (None, ""):
             optionen[SE.OPT_NETZ] = daten[E.NETZ]
+            if E.netz_umgedreht(daten):  # seit 0.22.1: das Vorzeichen des Netzzaehlers fuer die Bilanz
+                optionen[SE.OPT_NETZ_UMGEDREHT] = True
         if daten.get(E.HAUPT_LADEZIEL) not in (None, ""):
             optionen[SE.OPT_LADEZIEL] = daten[E.HAUPT_LADEZIEL]
     return {**optionen, SE.OPT_SPEICHER: [dict(t.daten) for t in teile]}

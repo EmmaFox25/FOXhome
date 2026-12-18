@@ -84,7 +84,7 @@ class HomeAssistantLiveData:
         FOXhome: an der Stelle von async_update (dort ohne await), `jetzt` ist die Zeit des Takts mit Zone (FOXcore: datetime.now).
         """
         devices = self._snapshots()
-        grid_power = _first_number(self._hass, _grid_sources(self._entry))
+        grid_power = _netzleistung(self._hass, self._entry)  # FOXhome (0.22.1): mit Einheit und Vorzeichen; FOXcore: _first_number
         house = _first_number(self._hass, LIVE_SOURCES["house_power"])
         solar = _sum_numbers(self._hass, LIVE_SOURCES["solar_power"])
         charge = _first_number(self._hass, LIVE_SOURCES["battery_charge"])
@@ -274,6 +274,30 @@ def _grid_sources(entry: ConfigEntry) -> tuple[str, ...]:
     if not konfiguriert:
         return LIVE_SOURCES["grid_power"]
     return (konfiguriert, *(e for e in LIVE_SOURCES["grid_power"] if e != konfiguriert))
+
+
+# FOXhome (0.22.1, 18.12.2026): FOXcore las den Netzzaehler als Zahl, wie sie stand (_first_number): immer W und + Bezug. Jetzt mit der
+# Einheit wie das Lesen (kern/lesen.py: W oder kW; ohne Angabe W wie bisher; eine andere ist kein Wert, dann gilt die naechste Quelle)
+# und dem Vorzeichen der Einrichtung (p1_meter_umgedreht: der Zaehler zaehlt den Bezug negativ; es gilt fuer jede Quelle des Netzes).
+_NETZ_EINHEIT = {"W": 1.0, "kW": 1000.0}
+
+
+def _netzleistung(hass: HomeAssistant, entry: ConfigEntry) -> float | None:
+    umgedreht = (entry.options.get("foxdure") or {}).get("p1_meter_umgedreht") is True
+    for entity_id in _grid_sources(entry):
+        state = hass.states.get(entity_id)
+        if state is None:
+            continue
+        value = _number(state.state)
+        if value is None:
+            continue
+        einheit = (getattr(state, "attributes", None) or {}).get("unit_of_measurement")
+        faktor = _NETZ_EINHEIT.get(einheit) if einheit else 1.0
+        if faktor is None:
+            continue
+        value *= faktor
+        return -value if umgedreht and value else value
+    return None
 
 
 # ======================================================================

@@ -84,9 +84,9 @@ import copy
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers.selector import (EntitySelector, EntitySelectorConfig, NumberSelector, NumberSelectorConfig, NumberSelectorMode,
-                                            SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector, TextSelectorConfig,
-                                            TextSelectorType)
+from homeassistant.helpers.selector import (BooleanSelector, EntitySelector, EntitySelectorConfig, NumberSelector, NumberSelectorConfig,
+                                            NumberSelectorMode, SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector,
+                                            TextSelectorConfig, TextSelectorType)
 
 from . import migration
 from .const import DOMAIN, ELLI_ADRESSE, ELLI_BENUTZER, ELLI_PASSWORT, RUECKFALL_ZIEL, RUECKFALL_ZIEL_GRENZEN
@@ -189,13 +189,15 @@ NICHT_HANDYS = frozenset({"notify", "send_message", "persistent_notification"}) 
 
 def haupt_schema(handys, ladeziel: bool = False) -> vol.Schema:
     """Die Felder des Haupteintrags, alle frei: die Handys (Auswahl aus HAs notify-Diensten, ein anderer Name geht auch), der Pfad des
-    Dashboards, je gelesene Rolle und je Preis des Verlaufs die Entitaet ihrer Domaene; mit ladeziel (ab Eintrag 1.6) zuletzt das
-    Ladeziel der Speicher in %."""
+    Dashboards, je gelesene Rolle und je Preis des Verlaufs die Entitaet ihrer Domaene, seit 0.22.1 gleich unter der Netzleistung der
+    Schalter fuer ihr Vorzeichen (E.NETZ_UMGEDREHT); mit ladeziel (ab Eintrag 1.6) zuletzt das Ladeziel der Speicher in %."""
     felder = {vol.Optional(E.HANDYS): SelectSelector(SelectSelectorConfig(options=list(handys), multiple=True, custom_value=True,
                                                                          mode=SelectSelectorMode.DROPDOWN)),
               vol.Optional(E.HAUPT_DASHBOARD): TextSelector(TextSelectorConfig())}
     for rolle, dom in {**E.HAUPT_GELESEN, **PREIS_ROLLEN}.items():
         felder[vol.Optional(rolle)] = EntitySelector(EntitySelectorConfig(domain=dom))
+        if rolle == E.NETZ:
+            felder[vol.Optional(E.NETZ_UMGEDREHT)] = BooleanSelector()
     if ladeziel:
         felder[vol.Optional(E.HAUPT_LADEZIEL)] = NumberSelector(NumberSelectorConfig(
             min=E.LADEZIEL_GRENZEN[0], max=E.LADEZIEL_GRENZEN[1], step=1, unit_of_measurement="%", mode=NumberSelectorMode.BOX))

@@ -806,7 +806,8 @@ def installieren() -> None:
           NumberSelector=_auswahl("NumberSelector"), NumberSelectorConfig=TextSelectorConfig,
           NumberSelectorMode=_Woerter(BOX="box", SLIDER="slider"),
           SelectSelector=_auswahl("SelectSelector"), SelectSelectorConfig=TextSelectorConfig,
-          SelectSelectorMode=_Woerter(LIST="list", DROPDOWN="dropdown"))
+          SelectSelectorMode=_Woerter(LIST="list", DROPDOWN="dropdown"),
+          BooleanSelector=_auswahl("BooleanSelector"))  # seit 0.22.1: der Schalter fuer das Vorzeichen des Netzzaehlers
     sys.modules["homeassistant.helpers"].selector = sys.modules["homeassistant.helpers.selector"]
     sys.modules["aiohttp"].ClientTimeout = lambda total=None, **weitere: ("ClientTimeout", total)
     # Seit Stufe 5a (12.12.2026): was karte.py beim Anmelden laedt. HomeAssistantView ohne HAs Huelle, StaticPathConfig wie HA (Adresse,

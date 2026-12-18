@@ -12,6 +12,7 @@
           "handys": "Handys",
           "dashboard": "Pfad des Dashboards",
           "netz_w": "Netzleistung",
+          "netz_umgedreht": "Netzleistung umdrehen",
           "netz_l1_w": "Netzleistung Phase L1",
           "netz_l2_w": "Netzleistung Phase L2",
           "netz_l3_w": "Netzleistung Phase L3",
@@ -27,7 +28,8 @@
         "data_description": {
           "handys": "Die notify-Dienste der Handys, an die FOXhome meldet (das erste bekommt die Meldungen).",
           "dashboard": "Der Pfad des Dashboards, beginnt mit /. Die Meldungen verlinken seine Ansichten (FOXcar, FOXdev).",
-          "netz_w": "Der Netzzähler: Leistung in W, + Bezug, − Einspeisung. Mit ihm rechnet auch die Haus- und Speicherrechnung; gibt es Speicher, ist er Pflicht.",
+          "netz_w": "Der Netzzähler: Leistung in W oder kW, + Bezug, − Einspeisung (zählt er andersherum: der Schalter darunter). Mit ihm rechnet auch die Haus- und Speicherrechnung; gibt es Speicher, ist er Pflicht.",
+          "netz_umgedreht": "Einschalten, wenn der Zähler den Bezug negativ zählt (nachts im Minus). FOXhome dreht dann das Vorzeichen der Netzleistung und ihrer Phasen um, für die Karten und für die Bilanz.",
           "netz_l1_w": "Die Leistung der Phase L1 in W.",
           "netz_l2_w": "Die Leistung der Phase L2 in W.",
           "netz_l3_w": "Die Leistung der Phase L3 in W.",

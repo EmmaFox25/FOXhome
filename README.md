@@ -25,7 +25,8 @@ appliances. The setup dialogs are available in German and English; the dashboard
 ## Voraussetzungen
 
 - Home Assistant 2026.12 oder neuer.
-- Für FOXsun: ein Netzzähler mit der Leistung in W (+ Bezug, − Einspeisung); für die Speicherzahlen je Speicher mindestens sein
+- Für FOXsun: ein Netzzähler mit der Leistung in W oder kW (+ Bezug, − Einspeisung; zählt er andersherum, dreht der Schalter
+  „Netzleistung umdrehen“ unter „Neu konfigurieren“ das Vorzeichen); für die Speicherzahlen je Speicher mindestens sein
   Ladestand in %.
 - Für FOXdev: je Gerät eine schaltbare Steckdose mit Leistungsmesser. Die Maschine muss nach einer Stromunterbrechung von selbst
   weiterlaufen, denn FOXdev startet sie, indem es die Steckdose einschaltet. Für eine Wärmepumpe oder Heizung reicht ein Schalter

@@ -8,6 +8,8 @@ Regeln, die hier gelten:
   nicht" oder "das Haus braucht nichts". Fehlendes Wissen ist kein Wert.
 - Einheiten werden umgerechnet (kW -> W, Wh -> kWh). Eine unbekannte Einheit ergibt None statt einer geratenen Zahl.
   Liefert eine Quelle gar keine Einheit (die Phasenwerte des Netzzaehlers), nimmt der Katalog sie ausdruecklich an.
+- Seit 0.22.1: Zaehlt eine Quelle andersherum (ein Netzzaehler, der den Bezug negativ zaehlt), dreht die Groesse das Vorzeichen um
+  (umgedreht, nach der Umrechnung; eine Null bleibt 0.0). Ob, sagt die Einrichtung, nicht der Code.
 - Geraetelisten (z. B. `devices` am FOXplugs-Status) werden in einzelne Groessen je Geraet zerlegt, mit dem Geraeteschluessel
   im Namen. Welche Geraete es gibt, sagt die Quelle, nicht der Code.
 """
@@ -48,6 +50,7 @@ class Groesse:
     schluessel: str = ""  # bei GERAETE: das Feld, das ein Geraet benennt
     felder: Tuple[Tuple[str, str, str], ...] = field(default_factory=tuple)  # bei GERAETE: (kurzname, pfad, ZAHL|TEXT)
     vorgaenger: str = ""  # die Entitaet davor (seit der Uebernahme von Baustein 6): Statistik und Verlauf vor dem Wechsel
+    umgedreht: bool = False  # seit 0.22.1: das Vorzeichen umdrehen (bei ZAHL), wenn die Quelle andersherum zaehlt
 
 
 def roh_zahl(zustand: Any) -> Optional[float]:
@@ -67,14 +70,19 @@ def zahl(zustand: Optional[str], attribute: Mapping[str, Any], groesse: Groesse)
     if wert is None:
         return None
     if not groesse.einheit:
-        return wert
+        return _vorzeichen(wert, groesse)
     einheit = attribute.get("unit_of_measurement") if attribute else None
     if not einheit:
         einheit = groesse.einheit_ohne_angabe or None
     faktor = UMRECHNUNG.get(groesse.einheit, {}).get(einheit) if einheit else None
     if faktor is None:
         return None
-    return wert * faktor
+    return _vorzeichen(wert * faktor, groesse)
+
+
+def _vorzeichen(wert: float, groesse: Groesse) -> float:
+    """Seit 0.22.1: umgedreht das Vorzeichen andersherum, eine Null bleibt 0.0 (keine -0.0 in Aufnahme und Karte)."""
+    return -wert if groesse.umgedreht and wert else wert
 
 
 def text(zustand: Any) -> Optional[str]:

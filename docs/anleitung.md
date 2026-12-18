@@ -45,7 +45,9 @@ Am Eintrag FOXhome: Menü ⋮ > „Neu konfigurieren“. Alle Felder sind frei:
 
 - **Handys:** die notify-Dienste, etwa `mobile_app_<name>` (mit `notify.` davor geht auch). Das erste bekommt die Meldungen.
 - **Pfad des Dashboards,** etwa `/foxhome-dashboard`: Die Meldungen verlinken seine Ansichten (FOXcar, FOXdev).
-- **Netz:** Netzleistung, die drei Phasen, Zählerstand Bezug und Einspeisung.
+- **Netz:** Netzleistung (in W oder kW, + Bezug, − Einspeisung), die drei Phasen, Zählerstand Bezug und Einspeisung. Zählt der
+  Zähler andersherum (nachts im Minus), schaltet man gleich darunter „Netzleistung umdrehen“ ein: FOXhome dreht dann das Vorzeichen
+  der Netzleistung und ihrer Phasen um, für die Karten und für die Haus- und Speicherrechnung.
 - **Wetter, Außentemperatur, Anwesenheit:** für die Karte.
 - **Arbeitspreis und Grundpreis:** für den Verlauf.
 - **Ladeziel der Speicher in %:** bis wohin die Haus- und Speicherrechnung das Laden rechnet; leer gilt 100 %.

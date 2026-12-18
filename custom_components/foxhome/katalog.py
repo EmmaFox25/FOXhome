@@ -50,12 +50,13 @@ def _katalog(h: E.Haushalt) -> tuple:
     """Stufe 4c, dritter Teil (11.12.2026): der Katalog im Haushalt h (Netzzaehler, Wetter, Aussentemperatur und Anwesenheit aus dem
     Haupteintrag, die Box aus dem Teil Wallbox). Eine Groesse, deren Entitaet der Haushalt nicht nennt, fehlt."""
     haupt, box = h.haupt, E.daten(h, E.WALLBOX)
+    um = E.netz_umgedreht(haupt)  # seit 0.22.1: zaehlt der Netzzaehler den Bezug negativ, dreht das Lesen Leistung und Phasen um
     return tuple(g for g in (
         # FOXsun: Netz, Haus, Sonne, Speicher, Prognose
-        Groesse("netz_w", haupt.get("netz_w"), ZAHL, SUN, "Netzleistung am Zähler, + Bezug, − Einspeisung", "W"),
-        Groesse("netz_l1_w", haupt.get("netz_l1_w"), ZAHL, SUN, "Netzleistung Phase L1", "W", einheit_ohne_angabe="W"),
-        Groesse("netz_l2_w", haupt.get("netz_l2_w"), ZAHL, SUN, "Netzleistung Phase L2", "W", einheit_ohne_angabe="W"),
-        Groesse("netz_l3_w", haupt.get("netz_l3_w"), ZAHL, SUN, "Netzleistung Phase L3", "W", einheit_ohne_angabe="W"),
+        Groesse("netz_w", haupt.get("netz_w"), ZAHL, SUN, "Netzleistung am Zähler, + Bezug, − Einspeisung", "W", umgedreht=um),
+        Groesse("netz_l1_w", haupt.get("netz_l1_w"), ZAHL, SUN, "Netzleistung Phase L1", "W", einheit_ohne_angabe="W", umgedreht=um),
+        Groesse("netz_l2_w", haupt.get("netz_l2_w"), ZAHL, SUN, "Netzleistung Phase L2", "W", einheit_ohne_angabe="W", umgedreht=um),
+        Groesse("netz_l3_w", haupt.get("netz_l3_w"), ZAHL, SUN, "Netzleistung Phase L3", "W", einheit_ohne_angabe="W", umgedreht=um),
         Groesse("netz_bezug_kwh", haupt.get("netz_bezug_kwh"), ZAHL, SUN, "Zählerstand Bezug", "kWh"),
         Groesse("netz_einspeisung_kwh", haupt.get("netz_einspeisung_kwh"), ZAHL, SUN, "Zählerstand Einspeisung", "kWh"),
         Groesse("haus_w", _vorgaenger("haus_w"), ZAHL, SUN, "Hausverbrauch (Bilanz aus Netz, Sonne, Speicher)", "W"),

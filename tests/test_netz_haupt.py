@@ -76,7 +76,9 @@ H0 = E.mit_geraeten(bestand.haushalt(), ())
 # der Haupteintrag des Bestands mit dem Netzzaehler der Pruefung
 DATEN_P = {**{k: v for k, v in E.eintrag_daten(H0).items() if k != E.NETZ}, E.NETZ: NETZ}
 OPT = {C.RUECKFALL_ZIEL: 75, SE.OPT_NETZ: NETZ, SE.OPT_LADEZIEL: 90.0, SE.OPT_QUELLE: "einstellung"}
-FELDER = [E.HANDYS, E.HAUPT_DASHBOARD] + list(E.HAUPT_GELESEN) + list(PREISE)
+# seit 0.22.1 gleich unter der Netzleistung der Schalter fuer ihr Vorzeichen (E.NETZ_UMGEDREHT)
+FELDER = [E.HANDYS, E.HAUPT_DASHBOARD] + [f for r in E.HAUPT_GELESEN for f in ((r, E.NETZ_UMGEDREHT) if r == E.NETZ else (r,))]
+FELDER += list(PREISE)
 
 
 def speicher_teil(daten, titel):

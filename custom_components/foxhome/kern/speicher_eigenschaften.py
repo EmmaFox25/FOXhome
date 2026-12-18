@@ -29,6 +29,9 @@ from . import haus_speicher as HS
 # Schritt 6 nicht mehr: gelesen wird er nicht, der Dialog traegt einen gespeicherten unveraendert mit (Rueckweg aus der Sicherung)
 OPT_QUELLE = "speicher_quelle"
 OPT_NETZ = "speicher_netz"
+# Seit 0.22.1: das Vorzeichen des Netzzaehlers umdrehen. Nie in den Optionen gespeichert: migration.speicher_optionen reicht es aus dem
+# Haupteintrag (kern/einrichtung.NETZ_UMGEDREHT) herein, nur als True.
+OPT_NETZ_UMGEDREHT = "speicher_netz_umgedreht"
 OPT_LADEZIEL = "speicher_ladeziel"
 OPT_SPEICHER = "speicher_liste"
 OPTIONEN = (OPT_QUELLE, OPT_NETZ, OPT_LADEZIEL, OPT_SPEICHER)
@@ -72,6 +75,7 @@ class Speicher:
 @dataclass(frozen=True)
 class Einstellung:
     netz: str = ""                    # Entitaet (W, + Bezug): der Netzzaehler der Bilanz
+    netz_umgedreht: bool = False      # seit 0.22.1: der Zaehler zaehlt den Bezug negativ, die Bilanz dreht ihn um
     ladeziel: float = VORGABE_LADEZIEL
     speicher: Tuple[Speicher, ...] = ()
     fehler: Tuple[str, ...] = ()
@@ -110,6 +114,7 @@ def einstellung(optionen: Any) -> Einstellung:
     o = optionen if hasattr(optionen, "get") else {}
     fehler: List[str] = []
     netz = _entitaet(o.get(OPT_NETZ))
+    umgedreht = bool(netz) and o.get(OPT_NETZ_UMGEDREHT) is True  # seit 0.22.1, nur mit Netzzaehler
     ziel = flotte.number(o.get(OPT_LADEZIEL))
     if ziel is None:
         ziel = VORGABE_LADEZIEL
@@ -139,7 +144,7 @@ def einstellung(optionen: Any) -> Einstellung:
         fehler.append("netz")
     if netz and not speicher:
         fehler.append("keine_speicher")
-    return Einstellung(netz=netz, ladeziel=ziel, speicher=tuple(speicher), fehler=tuple(fehler))
+    return Einstellung(netz=netz, netz_umgedreht=umgedreht, ladeziel=ziel, speicher=tuple(speicher), fehler=tuple(fehler))
 
 
 def wert(lesen: Lesen, quelle: Any, einheit: str) -> Optional[float]:
