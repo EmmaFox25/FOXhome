@@ -186,6 +186,39 @@ def pruefe_konfiguration(k: Konfiguration) -> List[str]:
     return fehler
 
 
+# FOXhomes eigene Einrichtung der Meldungen (0.22.2, 18.12.2026): ein Haushalt ohne die Automationen der Blueprints (jeder ausser dem
+# des Betreibers; dort steht die einmal aus ihnen gelesene Einrichtung im eigenen Speicher) bekam keine Fertigmeldung, und jeder Start
+# schrieb eine Warnung. Nun richtet FOXhome sie selbst ein: je Geraet von FOXdev eine Fertigmeldung an alle Handys des Haupteintrags
+# (ohne Handy keine), mit dem Namen des Geraets im Text und ohne Ansage; Programm und Dauer haengen an, die Kette Waschen -> Trocknen
+# meldet wie sonst. Sperrbildschirm und "Sonne morgen" brauchen Merker und Knoepfe, die es nur mit den Automationen gab: die richtet
+# FOXhome so nicht ein.
+EIGEN_VORSATZ = "foxhome_fertig_"  # der Name einer solchen Fertigmeldung (an der Stelle der Automation): der Vorsatz und der Schluessel
+
+
+def konfiguration_aus_einrichtung(geraete: Any, handys: Any) -> Konfiguration:
+    """Die Einrichtung aus FOXdevs Geraeten ((Schluessel, Name) je Geraet) und den Handys des Haupteintrags (notify-Dienste mit oder ohne
+    "notify."): je Geraet eine Fertigmeldung an alle Handys, in der Reihenfolge der Geraete. Ein Geraet ohne Schluessel oder zum zweiten
+    Mal faellt weg, ein Handy zum zweiten Mal auch; ohne Handy gibt es keine."""
+    ziele: List[str] = []
+    for h in handys if isinstance(handys, (list, tuple)) else ():
+        name = str(h or "").strip()
+        ziel = name if name.startswith("notify.") else f"notify.{name}"
+        if name and ziel != "notify." and ziel not in ziele:
+            ziele.append(ziel)
+    if not ziele:
+        return Konfiguration()
+    fertig: List[Fertigmeldung] = []
+    for eintrag in geraete if isinstance(geraete, (list, tuple)) else ():
+        if not isinstance(eintrag, (list, tuple)) or len(eintrag) != 2:
+            continue
+        schluessel, name = str(eintrag[0] or "").strip(), str(eintrag[1] or "").strip()
+        if not schluessel or any(f.geraet == schluessel for f in fertig):
+            continue
+        fertig.append(Fertigmeldung(automation=EIGEN_VORSATZ + schluessel, geraet=schluessel, handys=tuple(ziele),
+                                    handy_text=f"{name or 'Das Gerät'} ist fertig!"))
+    return Konfiguration(fertig=tuple(fertig))
+
+
 # Die Konfiguration als Daten (Stufe 2d der Gliederung, Schritt 7, 09.12.2026): FOXhome haelt die Einrichtung der Meldungen im eigenen
 # Speicher (geraete_eigen.EigeneMeldungen, einmal aus HAs Automationen uebernommen). Hin wie dataclasses.asdict, Tupel als Listen (so
 # fuehrt sie JSON); zurueck streng nach den Typen der Felder: ein falscher Typ, ein fehlendes Pflichtfeld oder kein Woerterbuch ist ein

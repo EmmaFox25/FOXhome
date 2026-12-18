@@ -357,7 +357,9 @@ async def konfiguration_aus_ha(hass: HomeAssistant, mit_aus: bool = False) -> Tu
     if not fertig and not sperr:
         info["warnungen"].append("keine Fertigmeldung und kein Sperrbildschirm an")  # bis Stufe 3f mit der Zahl der Anlage vom 02.12.
     info["warnungen"].extend(M.pruefe_konfiguration(konfig))
-    if unlesbar or (not fertig and not sperr):
+    # Bis 0.22.2 auch ohne eine Fertigmeldung und ohne einen Sperrbildschirm: das schrieb jeder Haushalt ohne die Automationen bei jedem
+    # Start und jedem Neuladen der Automationen (17.12.2026); dort gilt seit 0.22.2 FOXhomes eigene Einrichtung (geraete_eigen)
+    if unlesbar:
         _LOGGER.warning("FOXhome Meldungen der Geraete: %d Fertigmeldungen, %d Sperrbildschirme gelesen, %d Automationen nicht lesbar",
                         len(fertig), len(sperr), len(unlesbar))
     return konfig, info

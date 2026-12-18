@@ -1482,9 +1482,18 @@ def teil_f() -> None:
         return M.Konfiguration(), {"fertig": 0, "sperr": 0, "sonne": False, "aus": [], "warnungen": [], "wortlaut": {}, "unvollstaendig": []}
 
     fl = Fuenf(w, UHR.t + 60, leser=leser_leer)
-    check("GU F Stufe 2d, Schritt 7: eine leere Einrichtung kommt nicht in den Speicher (der naechste Start liest wieder)",
-          fl.m.konfig == M.Konfiguration() and fl.m.konfig_von is None and "konfiguration" not in (A.SPEICHER.get(GE.SPEICHER_5B) or {}),
-          str(sorted(A.SPEICHER.get(GE.SPEICHER_5B) or {})))
+    # 0.22.2: dann gilt FOXhomes eigene Einrichtung (je Geraet von FOXdev eine Fertigmeldung an die Handys des Haupteintrags)
+    handys_haupt = list(GE.bestand.von(fl.aus).haupt.get(E.HANDYS) or ())
+    eigen_soll = M.konfiguration_aus_einrichtung(list(fl.e.geraete_schluessel()), handys_haupt)
+    check("GU F Stufe 2d, Schritt 7: eine leere Einrichtung kommt nicht in den Speicher (der naechste Start liest wieder); seit 0.22.2 "
+          "gilt dann FOXhomes eigene: je Geraet von FOXdev eine Fertigmeldung an die Handys des Haupteintrags, Herkunft einrichtung, "
+          "auch sie nicht im Speicher, und die Dienststelle laesst genau diese Handys durch",
+          fl.m.konfig == eigen_soll and len(eigen_soll.fertig) == len(fl.e.geraete_schluessel()) >= 2 and handys_haupt
+          and not eigen_soll.sperr and eigen_soll.sonne is None and fl.m.bereit and fl.m.konfig_von is None
+          and fl.m.konfig_info.get("von") == GE.KONFIG_AUS_EINRICHTUNG == "einrichtung"
+          and "konfiguration" not in (A.SPEICHER.get(GE.SPEICHER_5B) or {})
+          and fl.m.meldeziele().get("handys") == sorted({str(h).replace("notify.", "", 1) for h in handys_haupt}),
+          str((sorted(A.SPEICHER.get(GE.SPEICHER_5B) or {}), fl.m.konfig, fl.m.konfig_info.get("von"), handys_haupt)))
     fl.ende()
     listen_leeren(False)
     # unlesbar im Speicher: neu aus HA, ersetzt; der Fehler nennt nur die Stelle; die Merker kommen dann aus HAs Helfern

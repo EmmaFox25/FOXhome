@@ -53,7 +53,9 @@ ERWARTETE_SUITEN = [
 # (16, neu) = 1950.
 # 18.12.2026 (0.22.1, der Schalter fuer das Vorzeichen des Netzzaehlers unter Neu konfigurieren): tests/test_netz_vorzeichen.py
 # (17, neu) = 1967.
-MINDEST_ZUSICHERUNGEN = 1967
+# 18.12.2026 (0.22.2, die Fertigmeldungen aus FOXhomes eigener Einrichtung, wo die Automationen der Blueprints fehlen):
+# tests/test_ohne_anlage.py (3, jetzt 6: OA04 bis OA06) = 1970.
+MINDEST_ZUSICHERUNGEN = 1970
 
 
 def main() -> int:

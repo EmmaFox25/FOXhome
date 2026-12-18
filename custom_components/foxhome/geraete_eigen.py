@@ -115,6 +115,7 @@ SPEICHER_5A = "foxhome.geraete"  # Optionen, wann und wie viel von FOXcores Abla
 SPEICHER_5B = "foxhome.geraete_meldungen"  # die 4 Merker, last_triggered von "anbieten" und (seit Stufe 2d, Schritt 7) die Einrichtung
 KONFIG_AUS_HA = "automationen"  # woher die Einrichtung im Speicher einmal kam: aus HAs 10 Automationen (konfiguration_von)
 KONFIG_AUS_SPEICHER = "speicher"  # gelesen aus dem eigenen Speicher (konfig_info["von"])
+KONFIG_AUS_EINRICHTUNG = "einrichtung"  # 0.22.2: aus FOXhomes eigener Einrichtung (konfig_info["von"]; nie im Speicher)
 TAKT_S = 20  # FOXcore const.DEFAULT_FOXPLUGS_INTERVAL
 ENTPRELLEN_S = 2.0  # FOXcore __init__.py: request_refresh_cooldown=2.0 am Koordinator von FOXplugs
 OPTIONEN = ("foxplugs_active", "foxplugs_devices", "search_window_hours")  # aus FOXcores Eintrag, einmal; sonst nichts von dort
@@ -1130,19 +1131,34 @@ class EigeneMeldungen(GeraeteMeldungenSchatten):
     async def _konfig_eigen(self, hass: HomeAssistant) -> Tuple[Optional[M.Konfiguration], dict]:
         """Stufe 2d, Schritt 7: die Einrichtung aus dem eigenen Speicher. Steht dort keine, einmal aus HA (die 10 Automationen, auch
         ausgeschaltet): ganz gelesen und nicht leer, kommt sie in den Speicher und gilt von da an allein; sonst gilt sie fuer diesen Lauf,
-        und der naechste Start liest wieder."""
+        und der naechste Start liest wieder. Kommt aus HA nichts (keine dieser Automationen, so in jedem Haushalt ausser dem des
+        Betreibers, oder HA hat keine Automationen geladen), gilt seit 0.22.2 FOXhomes eigene Einrichtung (_konfig_einrichtung): nie im
+        Speicher, sie folgt bei jedem Start und jedem Neuladen der Automationen den Geraeten und Handys; was HA sagte, steht unter "ha"."""
         k = self._konfig_gespeichert
         if k is not None:
             return k, {"fertig": len(k.fertig), "sperr": len(k.sperr), "sonne": k.sonne is not None, "aus": [],
                        "warnungen": M.pruefe_konfiguration(k), "wortlaut": {}, "von": KONFIG_AUS_SPEICHER, "seit": self.konfig_seit}
         konfig, info = await self._aus_ha(hass)
         info = dict(info or {})
-        if konfig is not None and (konfig.fertig or konfig.sperr or konfig.sonne is not None) and not info.get("unvollstaendig"):
+        aus_ha = konfig is not None and (konfig.fertig or konfig.sperr or konfig.sonne is not None)
+        if aus_ha and not info.get("unvollstaendig"):
             self._konfig_gespeichert = konfig
             self.konfig_von, self.konfig_seit = KONFIG_AUS_HA, iso(time.time())
             self._speicher.async_delay_save(self._daten, 0)
             info.update(von=KONFIG_AUS_HA, seit=self.konfig_seit)
-        return konfig, info
+        if aus_ha:
+            return konfig, info
+        eigen = self._konfig_einrichtung()
+        return eigen, {"fertig": len(eigen.fertig), "sperr": 0, "sonne": False, "aus": list(info.get("aus") or []),
+                       "warnungen": M.pruefe_konfiguration(eigen), "wortlaut": {}, "unvollstaendig": list(info.get("unvollstaendig") or []),
+                       "von": KONFIG_AUS_EINRICHTUNG, "ha": list(info.get("warnungen") or [])}
+
+    def _konfig_einrichtung(self) -> M.Konfiguration:
+        """0.22.2: FOXhomes eigene Einrichtung der Meldungen: je Geraet von FOXdev (Schluessel und Name, wie die Zyklusdauer sie fuehrt)
+        eine Fertigmeldung an die Handys des Haupteintrags (kern.geraete_meldungen.konfiguration_aus_einrichtung)."""
+        geraete = self.eigen.geraete_schluessel() if self.eigen is not None else []
+        handys = bestand.von(getattr(self, "ausfuehrer", None)).haupt.get(einrichtung.HANDYS) or ()
+        return M.konfiguration_aus_einrichtung(list(geraete), list(handys))
 
     @callback
     def _neu_geladen(self, event: Any) -> None:

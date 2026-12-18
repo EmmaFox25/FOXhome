@@ -13,6 +13,15 @@ gibt dann None, wie ohne Datei), und faehrt Einrichtung und Start von HA an der 
         Einrichtung gelesen), und es steht keine Warnung und kein Fehler im Log
   OA03  ein Haushalt aus den Dialogen (Haupteintrag, Flaeche, Speicher, Auto, Wallbox, ein Geraet; Entitaeten der Probe, die es in HA
         nicht gibt): ebenso
+  OA04  seit 0.22.2: die Meldungen der Geraete richten sich aus FOXhomes eigener Einrichtung ein (ohne Handy keine, sonst je Geraet von
+        FOXdev eine Fertigmeldung an die Handys des Haupteintrags), nie im Speicher
+  OA05  derselbe Haushalt mit zwei fremden Automationen, wie ihn jeder hat (HAs Hilfen automations_with_blueprint und
+        async_get_blueprints nachgebildet): ohne Warnung (bis 0.22.1 stand bei jedem Start "0 Fertigmeldungen, 0 Sperrbildschirme
+        gelesen" im Log, so bei Papa am 17.12.2026), dieselbe eigene Einrichtung; meldet FOXdev das Geraet fertig, geht die Meldung mit
+        Namen, Programm und Dauer an jedes Handy, durch FOXhomes Dienststelle
+  OA06  die Rechnung der eigenen Einrichtung (kern.geraete_meldungen.konfiguration_aus_einrichtung): ohne Handy keine, auch mit
+        Geraeten; "notify." davor oder nicht, ein Handy zweimal nur einmal; ein Geraet ohne Schluessel oder zum zweiten Mal faellt weg;
+        ohne Namen "Das Gerät"
 
     /opt/homebrew/bin/python3.14 -I -B tests/test_ohne_anlage.py
 """
@@ -26,6 +35,8 @@ import os
 import shutil
 import sys
 import tempfile
+import time
+import types
 
 # Vor jedem Import der Integration: der Name der Datei der Anlage ist gesperrt. Fuer einen Namen, der in sys.modules auf None steht, gibt
 # importlib.util.find_spec None zurueck; anlage_werte.py sieht dann keine anlage.py, im privaten Repo wie im oeffentlichen (dort auch vor
@@ -45,6 +56,7 @@ E = importlib.import_module("custom_components.foxhome.kern.einrichtung")
 GE = importlib.import_module("custom_components.foxhome.geraete_eigen")
 SGM = importlib.import_module("custom_components.foxhome.schatten_geraete_meldungen")
 MIG = importlib.import_module("custom_components.foxhome.migration")
+M = importlib.import_module("custom_components.foxhome.kern.geraete_meldungen")
 
 ZAHL = 0
 FEHLER = []
@@ -84,8 +96,31 @@ def eintrag_aus(h, entry_id: str):
     return e
 
 
-async def _einrichten_und_starten(eintrag) -> dict:
-    """async_setup_entry, dann der Start von HA wie dort (erst async_at_start, dann async_at_started), dann jede Aufgabe bis zum Ende."""
+class FremdeAutomation:
+    """Eine Automation des Haushalts, die mit FOXhome nichts zu tun hat, wie HA sie als Entitaet fuehrt (Rohfassung; aus einem Blueprint
+    mit dessen Eingaben unter dem Namen von HA 2026.12 und referenced_blueprint)."""
+
+    def __init__(self, eid: str, roh: dict, blueprint: str = None) -> None:
+        self.entity_id, self.raw_config, self.referenced_blueprint = eid, roh, blueprint
+        if blueprint:
+            self.raw_blueprint_inputs = {"use_blueprint": {"path": blueprint, "input": {"bewegung": "binary_sensor.probe_bewegung"}}}
+
+
+class Blaupausen:
+    async def async_inputs_from_config(self, bi):
+        return types.SimpleNamespace(inputs_with_default=dict(bi["use_blueprint"]["input"]))
+
+
+FREMDE = (FremdeAutomation("automation.probe_licht_abends", {"id": "1", "alias": "Licht abends", "triggers": [{"trigger": "sun", "event": "sunset"}],
+                                                         "actions": [{"action": "light.turn_on", "target": {"entity_id": "light.probe_flur"}}]}),
+          FremdeAutomation("automation.probe_bewegung_flur", {"id": "2", "alias": "Bewegung Flur", "triggers": [], "actions": []},
+                           blueprint="homeassistant/motion_light.yaml"))
+
+
+async def _einrichten_und_starten(eintrag, automationen=None, danach=None) -> dict:
+    """async_setup_entry, dann der Start von HA wie dort (erst async_at_start, dann async_at_started), dann jede Aufgabe bis zum Ende.
+    automationen: HA hat diese Automationen geladen (sonst keine, wie die Attrappe); danach(hass, system): laeuft nach dem Start, dann
+    wieder jede Aufgabe bis zum Ende."""
     for liste in (A.ZUSTANDSHOERER, A.MELDEHOERER, A.WECKER, A.MINUTEN, A.STARTS, A.BEGINNT, A.SPAETER, A.KOORDINATOREN, A.ORTSZEITEN,
                   A.TAKTE):
         liste.clear()
@@ -95,6 +130,25 @@ async def _einrichten_und_starten(eintrag) -> dict:
     ordner = tempfile.mkdtemp(prefix="foxhome_ohne_anlage_")
     ORDNER.append(ordner)
     hass = A.Hass(ordner)
+    neu = {}
+    if automationen is not None:
+        hass.data["automation"] = types.SimpleNamespace(entities=list(automationen))
+        for a in automationen:
+            hass.states.werte[a.entity_id] = A.Zustand("on")
+        for name in ("homeassistant.components.automation", "homeassistant.components.automation.helpers"):
+            if name not in sys.modules:
+                neu[name] = sys.modules[name] = types.ModuleType(name)
+        sys.modules["homeassistant.components.automation"].automations_with_blueprint = (
+            lambda h, pfad: [e.entity_id for e in h.data["automation"].entities if e.referenced_blueprint == pfad])
+        sys.modules["homeassistant.components.automation.helpers"].async_get_blueprints = lambda h: Blaupausen()
+    try:
+        return await _lauf(hass, eintrag, danach)
+    finally:
+        for name in neu:
+            sys.modules.pop(name, None)
+
+
+async def _lauf(hass, eintrag, danach) -> dict:
     aufgaben = []
     for name in ("async_create_task", "async_create_background_task"):
         roh = getattr(hass, name)
@@ -115,22 +169,30 @@ async def _einrichten_und_starten(eintrag) -> dict:
         if asyncio.iscoroutine(r):
             await r
         gelaufen += 1
-    haengt = []
-    for _ in range(50):
-        offen = [f for f in aufgaben if not f.done()]
-        if not offen:
-            break
-        _fertig, haengt = await asyncio.wait(offen, timeout=30)
-        if haengt:
-            break
+    async def abwarten():
+        for _ in range(50):
+            offen = [f for f in aufgaben if not f.done()]
+            if not offen:
+                return []
+            _fertig, haengt = await asyncio.wait(offen, timeout=30)
+            if haengt:
+                return haengt
+        return []
+
+    haengt = await abwarten()
+    vorher = len(hass.services.echte_aufrufe())
+    if danach is not None and not haengt:
+        danach(hass, eintrag.runtime_data)
+        haengt = await abwarten()
     ausnahmen = [f.exception() for f in aufgaben if f.done() and not f.cancelled() and f.exception() is not None]
     return {"ok": ok, "vorgemerkt": len(vorgemerkt), "gelaufen": gelaufen, "aufgaben": len(aufgaben), "haengt": len(haengt),
             "ausnahmen": ausnahmen, "system": eintrag.runtime_data,
-            "log": [(s.levelname, s.name, s.getMessage()) for s in PROTOKOLL.saetze]}
+            "log": [(s.levelname, s.name, s.getMessage()) for s in PROTOKOLL.saetze],
+            "aufrufe_danach": hass.services.echte_aufrufe()[vorher:]}
 
 
-def einrichten_und_starten(eintrag) -> dict:
-    return asyncio.run(_einrichten_und_starten(eintrag))
+def einrichten_und_starten(eintrag, automationen=None, danach=None) -> dict:
+    return asyncio.run(_einrichten_und_starten(eintrag, automationen, danach))
 
 
 def sauber(lauf: dict) -> bool:
@@ -166,7 +228,7 @@ check("OA02 frischer Eintrag ohne Teile: Einrichtung und Start von HA ohne Warnu
 # ---------------------------------------------------------------------------------------------------------------------
 # OA03 ein Haushalt aus den Dialogen
 # ---------------------------------------------------------------------------------------------------------------------
-HAUPT = {E.HANDYS: ["mobile_app_probe_handy"], E.HAUPT_DASHBOARD: "/probe-dashboard",
+HAUPT = {E.HANDYS: ["mobile_app_probe_handy", "notify.mobile_app_probe_zweit"], E.HAUPT_DASHBOARD: "/probe-dashboard",
          **{rolle: f"{dom}.probe_{rolle}" for rolle, dom in E.HAUPT_GELESEN.items()}}
 FLAECHE = E.sonne_teil({"name": "Probedach", "kwp": 4.2, "neigung": 30, "ausrichtung": 0}, ())
 SPEICHER = E.speicher_teil({"name": "Probespeicher", "ladestand": "sensor.probe_speicher_ladestand", "kapazitaet_zahl": 5,
@@ -181,6 +243,74 @@ check("OA03 Haushalt aus den Dialogen (Flaeche, Speicher, Auto, Wallbox, ein Ger
       "Fehler, die Meldungen der Geraete beginnen",
       sorted(t.art for t in H_DIALOGE.teile) == sorted([E.SONNE, E.SPEICHER, E.AUTO, E.WALLBOX, E.GERAET]) and sauber(lauf_voll),
       f"Teile {sorted(t.art for t in H_DIALOGE.teile)}; {befund(lauf_voll)}")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OA04 die eigene Einrichtung der Meldungen (0.22.2)
+# ---------------------------------------------------------------------------------------------------------------------
+SCHLUESSEL = E.geraet_schluessel(GERAET.kennung, GERAET.daten)
+SOLL = M.Konfiguration(fertig=(M.Fertigmeldung(automation=M.EIGEN_VORSATZ + str(SCHLUESSEL), geraet=str(SCHLUESSEL),
+                                               handys=("notify.mobile_app_probe_handy", "notify.mobile_app_probe_zweit"),
+                                               handy_text="Probespuelmaschine ist fertig!"),))
+
+
+def meldungen(lauf: dict):
+    return getattr(lauf["system"], "geraete_meldungen", None)
+
+
+m_leer, m_voll = meldungen(lauf_leer), meldungen(lauf_voll)
+check("OA04 seit 0.22.2 richten sich die Meldungen der Geraete aus FOXhomes eigener Einrichtung ein: ohne Handy und Geraet keine, mit "
+      "Handy und Geraet je Geraet eine Fertigmeldung an die Handys (Name des Geraets im Text, ohne Ansage), nie im Speicher",
+      bool(SCHLUESSEL) and m_leer is not None and m_voll is not None and m_leer.bereit and m_voll.bereit
+      and m_leer.konfig == M.Konfiguration() and m_voll.konfig == SOLL
+      and m_leer.konfig_info.get("von") == m_voll.konfig_info.get("von") == "einrichtung"
+      and m_voll.meldeziele() == {"handys": ["mobile_app_probe_handy", "mobile_app_probe_zweit"], "sprachdienste": [], "tablets": []}
+      and m_voll._konfig_gespeichert is None and m_voll.konfig_von is None,
+      f"{getattr(m_leer, 'konfig', None)}; {getattr(m_voll, 'konfig', None)}; {getattr(m_voll, 'konfig_info', None)}")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OA05 derselbe Haushalt mit fremden Automationen
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def fertig_melden(hass, system) -> None:
+    system.geraete_meldungen.ereignis(M.EREIGNIS_FERTIG, {"device_key": SCHLUESSEL, "programm_name": "Eco", "dauer_min": 95}, time.time())
+
+
+lauf_fremd = einrichten_und_starten(eintrag_aus(H_DIALOGE, "ohne_anlage_fremd"), automationen=FREMDE, danach=fertig_melden)
+m_fremd = meldungen(lauf_fremd)
+
+
+def nachricht(aufruf) -> str:
+    a, k = aufruf
+    daten = a[2] if len(a) > 2 else k.get("service_data")
+    return (daten or {}).get("message")
+
+
+gesendet = sorted((a[1], nachricht((a, k))) for a, k in lauf_fremd["aufrufe_danach"] if a[:1] == ("notify",))
+check("OA05 mit zwei fremden Automationen (eine aus einem fremden Blueprint): ohne Warnung im Log, dieselbe eigene Einrichtung; meldet "
+      "FOXdev das Geraet fertig, geht an jedes Handy genau eine Meldung mit Namen, Programm und Dauer, gesendet durch die Dienststelle",
+      sauber(lauf_fremd) and m_fremd.konfig == SOLL and m_fremd.konfig_info.get("von") == "einrichtung"
+      and gesendet == [(h, "Probespuelmaschine ist fertig! (Eco, 95 min)") for h in ("mobile_app_probe_handy", "mobile_app_probe_zweit")]
+      and len(lauf_fremd["aufrufe_danach"]) == 2 and m_fremd.zaehler_eigen.get("gesendet") == 2,
+      f"{befund(lauf_fremd)}; Aufrufe {lauf_fremd['aufrufe_danach']}; Zaehler {getattr(m_fremd, 'zaehler_eigen', None)}")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OA06 die Rechnung der eigenen Einrichtung
+# ---------------------------------------------------------------------------------------------------------------------
+KE = M.konfiguration_aus_einrichtung
+k6 = KE([("switch.a", "Waschmaschine"), ("", "ohne Schluessel"), ("switch.a", "nochmal"), ("geraet_2", ""), ("kaputt",), None],
+        ["notify.mobile_app_x", "mobile_app_x", " ", None, "mobile_app_y"])
+check("OA06 die Rechnung: ohne Handy keine Fertigmeldung (auch mit Geraeten); notify. davor oder nicht, ein Handy zweimal nur einmal, "
+      "ein leeres faellt weg; ein Geraet ohne Schluessel, zum zweiten Mal oder ohne Namen und Schluessel als Paar faellt weg; ohne Namen "
+      "\"Das Gerät\"; sonst die Vorgaben (keine Ansage, Programm anhaengen)",
+      KE([("switch.a", "A")], []) == KE([("switch.a", "A")], [" ", None]) == KE([], ["mobile_app_x"]) == M.Konfiguration()
+      and KE("kaputt", "kaputt") == M.Konfiguration()
+      and [(f.automation, f.geraet, f.handys, f.handy_text) for f in k6.fertig]
+      == [(M.EIGEN_VORSATZ + "switch.a", "switch.a", ("notify.mobile_app_x", "notify.mobile_app_y"), "Waschmaschine ist fertig!"),
+          (M.EIGEN_VORSATZ + "geraet_2", "geraet_2", ("notify.mobile_app_x", "notify.mobile_app_y"), "Das Gerät ist fertig!")]
+      and all(f.tablets == () and f.programm_anhaengen is True for f in k6.fertig) and not k6.sperr and k6.sonne is None
+      and not M.pruefe_konfiguration(k6),
+      str(k6))
 
 for o in ORDNER:
     shutil.rmtree(o, ignore_errors=True)

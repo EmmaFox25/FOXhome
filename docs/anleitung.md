@@ -43,7 +43,8 @@ leeren Haushalt und schaltet nur, was in den nächsten Schritten eingetragen wir
 
 Am Eintrag FOXhome: Menü ⋮ > „Neu konfigurieren“. Alle Felder sind frei:
 
-- **Handys:** die notify-Dienste, etwa `mobile_app_<name>` (mit `notify.` davor geht auch). Das erste bekommt die Meldungen.
+- **Handys:** die notify-Dienste, etwa `mobile_app_<name>` (mit `notify.` davor geht auch). Das erste bekommt die Meldungen von
+  Auto, Wallbox und PV-Rechnung; die Fertigmeldungen von FOXdev gehen an alle.
 - **Pfad des Dashboards,** etwa `/foxhome-dashboard`: Die Meldungen verlinken seine Ansichten (FOXcar, FOXdev).
 - **Netz:** Netzleistung (in W oder kW, + Bezug, − Einspeisung), die drei Phasen, Zählerstand Bezug und Einspeisung. Zählt der
   Zähler andersherum (nachts im Minus), schaltet man gleich darunter „Netzleistung umdrehen“ ein: FOXhome dreht dann das Vorzeichen
@@ -88,7 +89,8 @@ trotzdem. Mit dem Hauptschalter an gilt:
 - Automatisch läuft eine Maschine nur nach einer Programmwahl (auf der Seite FOXdev der Karte). Danach startet FOXdev sie, wenn der
   Strom günstig ist, zu einem Termin („fertig um“), sofort oder mit der Sonne am nächsten Tag.
 - Der Trockner läuft sofort.
-- Ist eine Maschine fertig, schaltet FOXdev ihre Steckdose aus und meldet es.
+- Ist eine Maschine fertig, schaltet FOXdev ihre Steckdose aus und meldet es an alle Handys: „<Name> ist fertig!“, mit Programm
+  und Dauer, wenn eins gewählt war.
 
 Wer FOXdev wieder ausschaltet, bekommt alle Steckdosen eingeschaltet zurück.
 
