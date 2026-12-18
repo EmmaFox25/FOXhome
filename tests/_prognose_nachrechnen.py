@@ -297,7 +297,8 @@ def nachrechnen(lesung: dict) -> Dict[str, Any]:
                 ist_tage = [{f: d.get(f) for f in TAG_FELDER if f in d} for d in x.get("tage") or []]
                 if not _gleich(ist_tage, [{f: d.get(f) for f in TAG_FELDER} for d in v]):
                     anders.append(k)
-            elif not _gleich(x.get(k), v):
+            # 0.22.3: die Lesung ist von davor; die Quelle des Lernfaktors (und jeder neue Text) in FOXcores Wortlaut
+            elif not _gleich(x.get(k), L.wie_foxcore(v)):
                 anders.append(k)
         if anders:
             p["abweichungen"].append({"ts": z[0], "felder": anders})

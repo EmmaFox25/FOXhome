@@ -195,6 +195,36 @@ def kern_fahren(sz: dict) -> dict:
 # --------------------------------------------------------------------------------------------------------------
 ZEIT_S = 0.002  # beide rechnen mit gestellter Uhr; Zeiten weichen nur im Rundungsfehler ab
 
+# 0.22.3 (18.12.2026): Die Meldungen des Kerns sagen FOXdev, wo die Blueprints und die beiden Automationen "Sonne morgen" (und mit ihnen
+# HA in den gespeicherten Gegenproben und der Recorder) FOXplugs sagen. Vor dem Vergleich bildet wie_blueprint genau diese Stuecke des
+# Kerns auf ihren Wortlaut zurueck (wie tests/_wortlaut_foxcore.py fuer FOXcore): jedes ein ganzer Satzteil, der Kopf eines
+# Sperrbildschirms ohne Titel und Namen nur als ganzer Text. Sonst bleibt alles, wie es ist; aendert sich ein Text weiter, faellt er auf.
+BLUEPRINT_PAARE = (
+    ("FOXdev zählt sie als mit im Trockner", "FOXplugs zählt sie als mit im Trockner"),
+    ("Du startest, FOXdev haelt den Lauf", "Du startest, FOXplugs haelt den Lauf"),
+    ("jetzt an der Maschine starten. FOXdev haelt den Lauf", "jetzt an der Maschine starten. FOXplugs haelt den Lauf"),
+    ("der Lauf ist schon gestartet; FOXdev legt ihn", "der Lauf ist schon gestartet; FOXplugs legt ihn"),
+)
+BLUEPRINT_GANZ = {"FOXdev": "FOXplugs"}
+
+
+def wie_blueprint(x):
+    """Der Inhalt eines Aufrufs des Kerns im Wortlaut der Blueprints (BLUEPRINT_PAARE); Art und Reihenfolge der Schluessel bleiben."""
+    if isinstance(x, str):
+        if x in BLUEPRINT_GANZ:
+            return BLUEPRINT_GANZ[x]
+        for neu, alt in BLUEPRINT_PAARE:
+            if neu in x:
+                x = x.replace(neu, alt)
+        return x
+    if isinstance(x, dict):
+        return {k: wie_blueprint(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [wie_blueprint(v) for v in x]
+    if isinstance(x, tuple):
+        return tuple(wie_blueprint(v) for v in x)
+    return x
+
 
 def vergleich(ha: dict, kern: dict, basen=()) -> dict:
     """Jeder Aufruf: je Automation in Reihenfolge, gleiche Zeit (auf ZEIT_S), gleicher Dienst, gleiche Daten (Typen und Reihenfolge
@@ -210,7 +240,7 @@ def vergleich(ha: dict, kern: dict, basen=()) -> dict:
     for aut in sorted(set(ha_a) | set(ke_a), key=str):
         for h, k in zip_longest(ha_a.get(aut, []), ke_a.get(aut, [])):
             if h is not None and k is not None and abs(h[0] - k[0]) <= ZEIT_S and h[2:4] == k[2:4] \
-                    and M.gleich_wie_ha(k[4], h[4], tuple(basen)):
+                    and M.gleich_wie_ha(wie_blueprint(k[4]), h[4], tuple(basen)):
                 gleich += 1
             else:
                 abw.append({"automation": aut, "ha": h, "kern": k})

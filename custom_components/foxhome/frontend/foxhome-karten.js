@@ -65,7 +65,7 @@
 // der Bildmarke, gross wie im Entwurf, in den Bildkacheln seine Hintergrundbilder.
 
 // Seit 0.19.0 (Stufe 6d) dieselbe Version wie die Integration (manifest.json, const.VERSION; tests/test_karte_auslieferung.py KA09).
-export const VERSION = "0.22.2";
+export const VERSION = "0.22.3";
 const STATUS_ENTITY = "sensor.foxhome_lesesystem";
 const FEHLT = new Set(["", "unknown", "unavailable", "none", "None"]);
 const UMRECHNUNG = { W: { W: 1, kW: 1000 }, kWh: { kWh: 1, Wh: 0.001 }, "%": { "%": 1 }, A: { A: 1 }, V: { V: 1 }, "°C": { "°C": 1 } };
@@ -7897,7 +7897,7 @@ class FoxhomeDevCard extends mitFeldern(FoxhomeKarte) {
       return `<button type="button" class="${klasse}" data-anzeige="geraet" data-wert="${schutz(g.kennung)}" data-feld="${schutz(g.kennung)}" title="${schutz(name)}"
         aria-label="${schutz(`${name}: ${f.wert}`)}" aria-haspopup="dialog">${ic(PROFIL_SYMBOL[g.profil] || "steckdose")}${inhalt}</button>`;
     }).join("") || `<div data-feld="nichts">${ic("steckdose")}<b>keine</b><span>Geräte</span></div>`;
-    return this._held(`${this._kopf("steckdose", "Geräte", `<span class="punkt ${plugs === "Aktiv" ? "" : "aus"}"></span>FOXplugs ${schutz(plugs || STRICH)}`)}
+    return this._held(`${this._kopf("steckdose", "Geräte", `<span class="punkt ${plugs === "Aktiv" ? "" : "aus"}"></span>FOXdev ${schutz(plugs || STRICH)}`)}
       <div class="gross">${schutz(gross)}</div><div class="unter">${schutz(unter || `${liste.length} Geräte gemeldet`)}</div>`,
       tafel ? `<div class="tafelplatz" data-tafel="start" data-eigen></div>` : "",
       mitKacheln ? this._geraeteReihe(w, liste, roh, uhr) : `<div class="statusreihe">${felder}</div>`);
@@ -13146,7 +13146,7 @@ class FoxhomeCookCard extends FoxhomeKarte {
 const KARTEN = [...MODULE, ...MODULE_ZUSATZ,
   ["foxhome-musik-card", FoxhomeMusikCard, "FOXhome: FOXmusic", "Musik über Music Assistant: was läuft, Steuerung, Lautstärke und Auswahl mit Suche"],
   ["foxhome-cook-card", FoxhomeCookCard, "FOXhome: FOXcook", "Das Kochbuch FOXcook als Seite, eingebettet wie im Dashboard „FOXcook“"],
-  ["foxhome-uebersicht-card", FoxhomeUebersichtCard, "FOXhome: Übersicht", "Kopfleiste und die vier Bereiche mit ihren Kernfakten; die Geräte bedienbar über FOXplugs"]];
+  ["foxhome-uebersicht-card", FoxhomeUebersichtCard, "FOXhome: Übersicht", "Kopfleiste und die vier Bereiche mit ihren Kernfakten; die Geräte bedienbar über FOXdev"]];
 for (const [name, klasse] of KARTEN) {
   if (!customElements.get(name)) customElements.define(name, klasse);
 }

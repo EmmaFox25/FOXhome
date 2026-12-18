@@ -314,8 +314,8 @@ def teil_c():
     f = an.schritt(2.0, art="dienst", dienst=K.SERVICE_FOXPLUGS_BEFEHL, daten={"device_key": SP, "befehl": "zaubern"})
     check("GE BAU ein unbekannter Befehl scheitert am Schema wie in HA (vol.In)", (f["antwort"] or {}).get("fehler") == "schema", str(f["antwort"]))
     g = an.befehl("switch.niemand", "jetzt")
-    check("GE BAU ein Tippfehler im Geraet legt nichts an (kein FOXplugs-Geraet)", (g["antwort"] or {}).get("fehler") == "abgelehnt"
-          and "kein FOXplugs-Geraet" in (g["antwort"] or {}).get("text", "") and "switch.niemand" not in json.dumps(g["ablage"]), str(g["antwort"]))
+    check("GE BAU ein Tippfehler im Geraet legt nichts an (kein FOXdev-Geraet)", (g["antwort"] or {}).get("fehler") == "abgelehnt"
+          and "kein FOXdev-Geraet" in (g["antwort"] or {}).get("text", "") and "switch.niemand" not in json.dumps(g["ablage"]), str(g["antwort"]))
 
     # M24/N05: Hauptschalter aus heisst Handbetrieb - alle Dosen an, gemeldet wird weiter, Befehle abgelehnt
     hs = Anlage(nacht)
@@ -334,7 +334,7 @@ def teil_c():
           str(i["antwort"]))
     j = hs.schritt(2.0, art="dienst", dienst=K.SERVICE_SET_FOXPLUGS_DEVICE_OVERRIDE, daten={"device_key": SP, "override": "start"})
     check("GE M24 der alte Dienst lehnt override bei aus ab (78eccc2), Leeren bleibt erlaubt",
-          (j["antwort"] or {}).get("fehler") == "abgelehnt" and "im Handbetrieb schaltet FOXplugs nichts" in (j["antwort"] or {}).get("text", "")
+          (j["antwort"] or {}).get("fehler") == "abgelehnt" and "im Handbetrieb schaltet FOXdev nichts" in (j["antwort"] or {}).get("text", "")
           and hs.schritt(2.0, art="dienst", dienst=K.SERVICE_SET_FOXPLUGS_DEVICE_OVERRIDE, daten={"device_key": SP, "override": ""})["antwort"] is None)
     # Die zweite Pruefung im Dienst selbst: ohne Schema (so rufen auch FOXcores Pruefungen den Handler) wird ein Tippfehler kein Befehl
     D.set_foxplugs_device_override(an.seite._umgebung(), {"device_key": WM1, "override": "strat"})

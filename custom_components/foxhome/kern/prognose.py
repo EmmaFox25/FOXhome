@@ -1610,7 +1610,7 @@ def plan_aus_zusammenfassung(
     """
     if not grund:
         if not (config.get("surfaces") or []):
-            grund = "Kein Plan hinterlegt. foxcore.set_solar_forecast_plan setzt die Flaechen."
+            grund = "Kein Plan hinterlegt: ohne Solarflaeche rechnet der Plan nicht."  # bis 0.22.2 nannte er FOXcores Dienst
         elif not config.get("enabled"):
             grund = "Plan ist abgeschaltet (enabled=false)."
         else:
@@ -1877,7 +1877,7 @@ def plan_zusammenfassung(
             # UEBER DIESEN BLOCK. Wer nur eines liest, liest keine Halbwahrheit.
             "wirkt": bool((lernfaktor or {}).get("wirkt", False)),
             "in_planzahl_gerechnet": False,
-            "quelle": "sensor.foxcore_foxdure_status / solar_lernfaktor",
+            "quelle": "FOXhome: Lernfaktor der eigenen Prognose",  # bis 0.22.2 FOXcores Sensor, den es nicht mehr gibt
             # Die Multiplikation als EIGENER Posten, je Tag. Nie in plan_kwh.
             "plan_kwh_mit_lernfaktor": (
                 {

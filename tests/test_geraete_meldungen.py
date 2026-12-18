@@ -173,7 +173,7 @@ check("M19 Trockner belegt: Ende ca. 22:53, ohne Programm \"Trockner\"",
       ka[2] == kette("Waschmaschine 1 fertig", "Der Trockner ist noch belegt (fertig ca. 22:53) – die Wäsche ist danach dran (Trockner).",
                      NICHT, "active"), ka[2])
 check("M19 als mit im Trockner gezaehlt: immer leise, [Danach trocknen], die anderen mit Komma",
-      ka[3] == kette("Waschmaschine 1-Wäsche", "FOXplugs zählt sie als mit im Trockner (Start 21:40, zusammen mit Waschmaschine 2, Trockner 1). "
+      ka[3] == kette("Waschmaschine 1-Wäsche", "FOXdev zählt sie als mit im Trockner (Start 21:40, zusammen mit Waschmaschine 2, Trockner 1). "
                      "Falls nicht: Danach trocknen.", DANACH, "passive"), ka[3])
 check("M19 war_dran und beendet: die Kettenmeldung raeumen", ka[4] == RAEUMEN and ka[6] == RAEUMEN)
 check("M19 nass seit 20:23, Frist 59,9 min gibt \"59 min\" (int schneidet ab)",
@@ -344,7 +344,7 @@ r = fahre(b)
 an = von(r, A_AN)
 FRAGE = {"title": "Morgen Sonne: 3,5 kWh Ueberschuss",
          "message": "Zwischen 11:00 und 15:00 kommt mehr Sonne, als das Haus braucht. Heute Abend einfuellen? Druecke den Knopf, wenn du an der "
-                    "Maschine stehst: das Programm wird gewaehlt und die Dose hat 10 Minuten Strom. Du startest, FOXplugs haelt den Lauf und legt "
+                    "Maschine stehst: das Programm wird gewaehlt und die Dose hat 10 Minuten Strom. Du startest, FOXdev haelt den Lauf und legt "
                     "ihn morgen in die Sonne.",
          "data": {"tag": "foxplugs_sonne_morgen", "group": "foxplugs", "url": "/foxcore", "actions": [
              {"action": "FOXPLUGS_SONNE_SPUELMASCHINE", "title": "Spuelmaschine", "authenticationRequired": True},
@@ -402,7 +402,7 @@ check("M17 Knopf: sofort foxcore.foxplugs_befehl sonne_morgen mit dem meistgenut
 check("M17 nach 6 s am Geraet bestaetigt: \"Spuelmaschine: bereit\" ans drueckende Handy, morgen, noch zwei Maschinen frei",
       kurz(kn[1:2]) == [("notify.mobile_app_handy_1", {
           "title": "Spuelmaschine: bereit",
-          "message": "Programm 1h 65 gewaehlt, die Dose hat 10 Minuten Strom - jetzt an der Maschine starten. FOXplugs haelt den Lauf und legt "
+          "message": "Programm 1h 65 gewaehlt, die Dose hat 10 Minuten Strom - jetzt an der Maschine starten. FOXdev haelt den Lauf und legt "
                      "ihn morgen in die Sonne (ohne Sonne trotzdem tagsueber). Noch eine Maschine?",
           "data": {"tag": "foxplugs_sonne_morgen", "group": "foxplugs", "url": "/foxcore", "actions": KN}})] and nah(kn[1][0], tk + 16, 1e-3), kurz(kn))
 check("M17 das andere Handy: \"Person 1 hat die Spuelmaschine vorbereitet\", leise",
@@ -420,7 +420,7 @@ r = fahre(b)
 kn = von(r, A_KN)
 check("M17 Zuordnung ueber das Geraet (sourceDeviceID) zu Person 2: Bestaetigung an Handy 2, schon geplant (Dose aus), heute",
       [(a[3], a[4].get("title"), a[4].get("message")) for a in kn[1:3]] ==
-      [("mobile_app_handy_2", "Waschmaschine 1: bereit", "Programm Mix 30 - der Lauf ist schon gestartet; FOXplugs legt ihn heute in die Sonne "
+      [("mobile_app_handy_2", "Waschmaschine 1: bereit", "Programm Mix 30 - der Lauf ist schon gestartet; FOXdev legt ihn heute in die Sonne "
                                                          "(ohne Sonne trotzdem tagsueber). Noch eine Maschine?"),
        ("mobile_app_handy_1", "Person 2 hat die Waschmaschine 1 vorbereitet", "Programm Mix 30, der Lauf kommt heute in die Sonne. Noch eine "
                                                                               "andere Maschine?")],
@@ -679,7 +679,7 @@ if not _pfad.OEFFENTLICH:  # Gegenprobe und Nachrechnen mit echten Zustaenden bl
     kern = [a for a in GL.kern_fahren(sz)["aufrufe"] if a[1] in auts]
     echt = [a for a in lesung["aufrufe"] if a[1] in auts and a[2] != "media_player"]
     paare = [(e, x) for e, x in zip(sorted(echt, key=lambda a: (a[1], a[0])), sorted(kern, key=lambda a: (a[1], a[0])))]
-    gleich = sum(1 for e, x in paare if e[1:4] == x[1:4] and abs(e[0] - x[0]) <= 1.0 and M.gleich_wie_ha(x[4], e[4]))
+    gleich = sum(1 for e, x in paare if e[1:4] == x[1:4] and abs(e[0] - x[0]) <= 1.0 and M.gleich_wie_ha(GL.wie_blueprint(x[4]), e[4]))
     check(f"M13 Nachrechnen: die {len(echt)} echten Aufrufe der Fertigmeldungen (22.11. bis 02.12.) kommen aus dem Kern genau so, binnen 1 s",
           len(echt) > 0 and len(kern) == len(echt) and gleich == len(echt), f"echt {len(echt)}, Kern {len(kern)}, gleich {gleich}")
     print(f"Nachrechnen A: {gleich} von {len(echt)} echten Aufrufen gleich")

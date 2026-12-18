@@ -951,7 +951,7 @@ def reset_verweigerungsgrund(stored: dict[str, Any] | None) -> str | None:
     if str(stored.get("state") or "") == "running":
         return "das Geraet laeuft gerade (Zustand \"running\")"
     if stored.get("powered_at") is not None:
-        return "FOXplugs hat die Dose dieses Geraets eingeschaltet (powered_at gesetzt)"
+        return "FOXdev hat die Dose dieses Geraets eingeschaltet (powered_at gesetzt)"
     return None
 
 
@@ -3072,7 +3072,7 @@ class HomeAssistantFoxplugsData:
                     service = "turn_on" if dispatch == "turn_on" else "turn_off"
                     if dry_run:
                         _LOGGER.info(
-                            "[DRY RUN] FOXplugs would %s %s (%s)", service, device["name"], switch_entity_id
+                            "[DRY RUN] FOXdev would %s %s (%s)", service, device["name"], switch_entity_id
                         )
                     elif hauptschalter_frisch(self, active, device, service):  # F3 01.10.2026: vor JEDEM Schaltaufruf die Option frisch (Dateiende)
                         self._hass.services.call(
@@ -3085,7 +3085,7 @@ class HomeAssistantFoxplugsData:
                 failed_start = einschaltfehler_melden(self._hass, device, device_key, result.pop("_failed_start", None), dry_run)  # 26.09.2026: ein verlorenes Einschalten meldet sich mit eigenem Satz (Dateiende)
                 if failed_start is not None and failed_start.get("gave_up"):
                     _LOGGER.error(
-                        "FOXplugs: %s drew no power for %.0f s after switching on, %d attempts -"
+                        "FOXdev: %s drew no power for %.0f s after switching on, %d attempts -"
                         " giving up. The appliance is loaded but its program does not appear to be"
                         " running.",
                         device["name"],
@@ -3097,7 +3097,7 @@ class HomeAssistantFoxplugsData:
                             "persistent_notification",
                             "create",
                             {
-                                "title": "FOXplugs",
+                                "title": "FOXdev",
                                 "message": (
                                     f"{device['name']} ließ sich nicht starten"
                                     f" ({failed_start['attempts']} Versuche). Das Gerät ist beladen,"
@@ -3110,7 +3110,7 @@ class HomeAssistantFoxplugsData:
                         )
                 elif failed_start is not None:
                     _LOGGER.warning(
-                        "FOXplugs: %s drew no power for %.0f s after switching on (attempt %d of %d)"
+                        "FOXdev: %s drew no power for %.0f s after switching on (attempt %d of %d)"
                         " - back to 'armed', re-planning in %.0f min instead of dropping the job",
                         device["name"],
                         failed_start["silent_s"],
@@ -3127,13 +3127,13 @@ class HomeAssistantFoxplugsData:
                 plan_detail = result.pop("_plan_detail", None)
                 if result.pop("_armed_backfilled", False):
                     _LOGGER.info(
-                        "FOXplugs: %s had no release timestamp yet - anchoring its window on now."
+                        "FOXdev: %s had no release timestamp yet - anchoring its window on now."
                         " A machine that has been standing may be scheduled from here on.",
                         device["name"],
                     )
                 if plan_note == "run_hard_limit":
                     _LOGGER.error(
-                        "FOXplugs: %s hit the absolute run limit and was switched off - cycle-end"
+                        "FOXdev: %s hit the absolute run limit and was switched off - cycle-end"
                         " detection never fired (dead power sensor or an unavailable switch?)",
                         device["name"],
                     )
@@ -3446,7 +3446,7 @@ class HomeAssistantFoxplugsData:
             # Programmdauer und die Standby-Basislinie des Geraets, und wer sie
             # spaeter vermisst, soll im Log finden, wann sie ging.
             _LOGGER.info(
-                "FOXplugs: Zustandszeile fuer %s entfernt - das Geraet steht nicht mehr in"
+                "FOXdev: Zustandszeile fuer %s entfernt - das Geraet steht nicht mehr in"
                 " foxplugs_devices. Gelerntes (Programmdauer, Standby-Basislinie,"
                 " Kalibrierung) geht damit verloren und muesste beim Wiedereinhaengen"
                 " neu gelernt werden.",
@@ -4186,7 +4186,7 @@ PLANBARE_PROFILE = PROGRAMMGERAETE - PROFILE_RUNS_IMMEDIATELY
 TERMIN_HORIZONT_STUNDEN = 24.0
 # EINE Texttafel fuer die Ablehnungen, wie GRUND_TEXTE fuer die Plannotizen.
 BEFEHL_GRUND_TEXTE: dict[str, str] = {
-    "aus": "FOXplugs oder dieses Gerät ist ausgeschaltet",
+    "aus": "FOXdev oder dieses Gerät ist ausgeschaltet",
     "kein_programmgeraet": "kein Programmgerät (Wasch-, Spülmaschine oder Trockner)",
     "zustand_unbekannt": "unbekannter Zustand",
     "keine_programme": "für dieses Gerät sind keine Programme hinterlegt",
@@ -6897,7 +6897,7 @@ def fertigmeldung_feuern(
         return None
     hass.bus.fire(EREIGNIS_FOXPLUGS_FERTIG, daten)
     _LOGGER.info(
-        "FOXplugs: %s ist fertig - %s, %.1f min, %s (%s)",
+        "FOXdev: %s ist fertig - %s, %.1f min, %s (%s)",
         daten["name"], daten.get("programm_name") or "ohne Programmwahl", daten["dauer_min"],
         "Dose aus" if daten["dose_aus"] else "Dose nicht geschaltet", daten["lauf_art"],
     )
@@ -6924,7 +6924,7 @@ def fertigmeldung_melden(
         return fertigmeldung_feuern(hass, fertig, device, device_key, dispatch, dry_run)
     except Exception:  # noqa: BLE001 - genau der Sinn dieser Funktion
         _LOGGER.exception(
-            "FOXplugs: die Fertigmeldung fuer %s konnte nicht gefeuert werden - der Takt laeuft weiter", device_key
+            "FOXdev: die Fertigmeldung fuer %s konnte nicht gefeuert werden - der Takt laeuft weiter", device_key
         )
         return None
 
@@ -7069,10 +7069,10 @@ def geraet_fehler_melden(besitzer: Any, device: Any, now_ts: float, fehler: Base
     try:
         if mit_traceback:
             zuletzt[schluessel] = now_ts
-            _LOGGER.error("FOXplugs: Fehler bei %s - dieses Geraet ist in diesem Takt uebersprungen, die uebrigen laufen"
+            _LOGGER.error("FOXdev: Fehler bei %s - dieses Geraet ist in diesem Takt uebersprungen, die uebrigen laufen"
                           " weiter", schluessel, exc_info=fehler)
         else:
-            _LOGGER.error("FOXplugs: Fehler bei %s, erneut (Traceback hoechstens alle %.0f min): %s: %s", schluessel,
+            _LOGGER.error("FOXdev: Fehler bei %s, erneut (Traceback hoechstens alle %.0f min): %s: %s", schluessel,
                           GERAET_FEHLER_TRACEBACK_S / 60.0, type(fehler).__name__, fehler)
     except Exception:  # noqa: BLE001 - das Log darf die Schleife nicht doch noch beenden
         pass
@@ -7584,7 +7584,7 @@ def startfehler_meldung_sicher(hass: Any, device_key: str, domain: str, service:
         return True
     except Exception as fehler:  # noqa: BLE001 - die Meldung darf den Zustandsuebergang nicht anhalten
         try:
-            _LOGGER.error("FOXplugs: Meldung fuer %s nicht zugestellt (%s.%s): %s: %s", device_key, domain, service,
+            _LOGGER.error("FOXdev: Meldung fuer %s nicht zugestellt (%s.%s): %s: %s", device_key, domain, service,
                           type(fehler).__name__, fehler)
         except Exception:  # noqa: BLE001
             pass
@@ -8295,7 +8295,7 @@ EINSCHALTEN_BEFEHLE_MAX = 3
 EINSCHALTEN_OFFEN_MAX_MINUTEN = STALE_PLAN_MAX_MINUTES
 EINSCHALTEN_OFFEN = "einschalten_offen"
 GRUND_TEXTE.update({
-    EINSCHALTEN_OFFEN: "Dose meldet noch nicht an - FOXplugs schaltet nach",
+    EINSCHALTEN_OFFEN: "Dose meldet noch nicht an - FOXdev schaltet nach",
     "dose_nicht_erreichbar": "Dose zum Start nicht erreichbar - nicht eingeschaltet",
     "dose_blieb_aus": "Dose blieb trotz Einschalten aus",
 })
@@ -8389,13 +8389,13 @@ def einschaltfehler_melden(hass: Any, device: dict[str, Any], device_key: str, f
     befehle, attempts = int(failed_start.get("befehle") or 0), int(failed_start.get("attempts") or 1)
     if failed_start.get("gave_up"):
         _LOGGER.error(
-            "FOXplugs: %s - switching on for the run never took effect (%s, %d switch commands in %.0f s), %d start"
+            "FOXdev: %s - switching on for the run never took effect (%s, %d switch commands in %.0f s), %d start"
             " attempts - giving up. The appliance is loaded and paused.",
             name, grund, befehle, float(failed_start.get("silent_s") or 0.0), attempts,
         )
         if not dry_run:
             startfehler_meldung_sicher(hass, device_key, "persistent_notification", "create", {
-                "title": "FOXplugs",
+                "title": "FOXdev",
                 "message": (
                     f"{name}: {GRUND_TEXTE.get(grund, grund)} ({attempts} Startversuche). Das Gerät ist beladen und"
                     " wartet – bitte die Dose prüfen, dann Jetzt drücken oder das Programm neu wählen."
@@ -8404,7 +8404,7 @@ def einschaltfehler_melden(hass: Any, device: dict[str, Any], device_key: str, f
             }, blocking=True)
     else:
         _LOGGER.warning(
-            "FOXplugs: %s - switching on for the run never took effect (%s, %d switch commands in %.0f s, attempt %d"
+            "FOXdev: %s - switching on for the run never took effect (%s, %d switch commands in %.0f s, attempt %d"
             " of %d) - back to 'armed', re-planning in %.0f min instead of dropping the job",
             name, grund, befehle, float(failed_start.get("silent_s") or 0.0), attempts, FAILED_START_MAX_ATTEMPTS,
             FAILED_START_COOLDOWN_MINUTES,
@@ -9140,10 +9140,10 @@ def ende_erkannt_melden(hass: Any, paket: dict[str, Any] | None, device: dict[st
     try:
         hass.bus.fire(EREIGNIS_FOXPLUGS_ENDE_ERKANNT, daten)
     except Exception:  # noqa: BLE001 - genau der Sinn dieser Funktion
-        _LOGGER.exception("FOXplugs: das fruehe Signal fuer %s konnte nicht gefeuert werden - der Takt laeuft weiter", device_key)
+        _LOGGER.exception("FOXdev: das fruehe Signal fuer %s konnte nicht gefeuert werden - der Takt laeuft weiter", device_key)
         return None
     _LOGGER.info(
-        "FOXplugs: %s - Ende %s (%s, %.1f min, Ende %s)", daten["name"], "erkannt" if daten.get("erkannt") else "zurueckgenommen",
+        "FOXdev: %s - Ende %s (%s, %.1f min, Ende %s)", daten["name"], "erkannt" if daten.get("erkannt") else "zurueckgenommen",
         daten.get("programm_name") or daten.get("programm_id") or "ohne Programmwahl", daten.get("dauer_min") or 0.0, daten.get("beendet_um"),
     )
     return daten
@@ -9473,7 +9473,7 @@ LAUF_BEOBACHTUNG_SPALTEN = ("lauf_pausen_json", "ruhe_aus_seit", "lauf_gesehen_a
                             "knitter_stoss_at",
                             # 06.11.2026 NULLWATT (Ablage foxplugs_store.py _NULLWATTSPALTEN_0611): Ruhe bei 0 W und die Arbeit davor
                             "nullwatt_seit", "nullwatt_arbeit_wh", "nullwatt_at")
-HINWEIS_TEXTE["kaltstart_schlussphase"] = ("Das Ende dieses Programms endete zuletzt mit einer langen stillen Phase - FOXplugs"
+HINWEIS_TEXTE["kaltstart_schlussphase"] = ("Das Ende dieses Programms endete zuletzt mit einer langen stillen Phase - FOXdev"
                                            " erkennt es noch nicht früh und hält die Dose bis zur längsten Programmdauer"
                                            " (ein Gerät, das sich selbst abschaltet, meldet schon dann fertig).")
 
@@ -10485,7 +10485,7 @@ ENDE_BELEG_ANTEIL = 0.8     # ein Kaltstartlauf belegt sein Programm allein ab 0
 # ENDE_BELEG_TOLERANZ (0,2) ist mit der Gegenprobe 28.09. entfallen: kein frueherer Lauf bestaetigt einen zu kurzen (Dateiende)
 PAUSE_GRUND_HINWEIS = {"schlussphase_still": "kaltstart_schlussphase", "lauf_unbelegt": "kaltstart_lauf_kurz"}
 HINWEIS_TEXTE["kaltstart_lauf_kurz"] = ("Die bisherigen Läufe dieses Programms waren deutlich kürzer als seine Nenndauer (anderes"
-                                        " Programm gewählt oder abgebrochen?) - FOXplugs hält die Dose bis zur längsten Programmdauer"
+                                        " Programm gewählt oder abgebrochen?) - FOXdev hält die Dose bis zur längsten Programmdauer"
                                         " (ein Gerät, das sich selbst abschaltet, meldet schon dann fertig)."
                                         " Läuft es wirklich so kurz, bitte die Nenndauer anpassen.")
 
@@ -10644,7 +10644,7 @@ KETTE_TROCKNER_SPALTEN = ("kette_ladung", "kette_nachlauf_seit", "kette_stoss_se
 KETTE_GRUND_TEXTE: dict[str, str] = {
     "aus": BEFEHL_GRUND_TEXTE["aus"],
     "kein_waschgeraet": "nur an einer Waschmaschine - der Wunsch gehoert zu ihrer Ladung",
-    "kein_trockner": "kein freigegebener Trockner in FOXplugs",
+    "kein_trockner": "kein freigegebener Trockner in FOXdev",
     "vorige_ladung_wartet": "die vorige Ladung dieser Maschine wartet noch auf den Trockner - erst trocknen oder 'nicht trocknen'",
     "keine_ladung": "keine Ladung - erst ein Programm waehlen (oder die Maschine ist laenger als 12 h fertig)",
     "kein_programm": "kein Trocknerprogramm genannt, und es gibt noch keine letzte Trocknerwahl",
@@ -11106,9 +11106,9 @@ def kette_ereignis_melden(hass: Any, daten: dict[str, Any]) -> bool:
     try:
         hass.bus.fire(EREIGNIS_FOXPLUGS_TROCKNEN, daten)
     except Exception:  # noqa: BLE001 - genau der Sinn dieser Funktion
-        _LOGGER.exception("FOXplugs: die Kettenmeldung %s fuer %s konnte nicht gefeuert werden", daten.get("art"), daten.get("device_key"))
+        _LOGGER.exception("FOXdev: die Kettenmeldung %s fuer %s konnte nicht gefeuert werden", daten.get("art"), daten.get("device_key"))
         return False
-    _LOGGER.info("FOXplugs: Trocknen %s - %s (%s)", daten.get("art"), daten.get("name"), daten.get("programm_name") or daten.get("programm_id"))
+    _LOGGER.info("FOXdev: Trocknen %s - %s (%s)", daten.get("art"), daten.get("name"), daten.get("programm_name") or daten.get("programm_id"))
     return True
 
 
@@ -11243,7 +11243,7 @@ def kette_programm_aufloesen(
             pid = programm_id_fuer(tk, programm)
             if pid:
                 if not programm_waehlbar(tk, pid):
-                    return None, None, f"'{programm}' ist fuer {tk} ausgeblendet - erst in der FOXplugs-Programmpflege wieder einblenden"
+                    return None, None, f"'{programm}' ist fuer {tk} ausgeblendet - erst in der FOXdev-Programmpflege wieder einblenden"
                 return tk, pid, None
         gueltig = [n for tk in schluessel for n in programme_namen(tk, nur_waehlbare=True)]
         return None, None, (f"'{programm}' ist kein Programm eines freigegebenen Trockners. Gueltig: "
@@ -11268,12 +11268,12 @@ def kette_befehl_ausfuehren(
     """
     geraet = next((g for g in geraete if device_key_for(g) == device_key), None)
     if geraet is None:
-        return "fehler", None, f"'{device_key}' ist kein FOXplugs-Geraet - Schreibweise pruefen"
+        return "fehler", None, f"'{device_key}' ist kein FOXdev-Geraet - Schreibweise pruefen"
     if befehl not in KETTE_BEFEHLE:
         return "fehler", None, f"'{befehl}' ist kein Befehl der Kette"
     zeile = store.get_device_state(device_key)
     if zeile is None:
-        return "fehler", None, f"fuer '{device_key}' gibt es noch keine Geraetezeile - erst einen FOXplugs-Takt abwarten"
+        return "fehler", None, f"fuer '{device_key}' gibt es noch keine Geraetezeile - erst einen FOXdev-Takt abwarten"
     programmliste_laden(store)
     st = zeile.get("trocknen_status")
     if befehl == "nicht_trocknen":
@@ -12517,7 +12517,7 @@ def gleichlauf_frist_bis(frist: str | None, state: str, zeile: dict[str, Any] | 
 #     naechsten Handlauf. Er schaltet nichts.
 # ======================================================================
 HAUPTSCHALTER_PROFILE = PROGRAMMGERAETE
-HANDBETRIEB_TEXT = "FOXplugs aus - Handbetrieb"
+HANDBETRIEB_TEXT = "FOXdev aus - Handbetrieb"
 HAUPTSCHALTER_AUS_SEIT = "hauptschalter_aus_seit"  # Schluessel in foxplugs_meta: nur fuer die Lage (handbetrieb_seit)
 HAUPTSCHALTER_SPALTEN = ("hs_aus_seit", "hs_einschalten_offen", "hs_uebernahme_at", "hs_uebernahme_min", "hs_ruhe_seit",
                          "hs_ruhe_gesehen_at")
@@ -12567,7 +12567,7 @@ def hauptschalter_frisch(besitzer: Any, aktiv_im_takt: bool, device: dict[str, A
     if jetzt == aktiv_im_takt:
         return True
     _LOGGER.info(
-        "FOXplugs: Hauptschalter waehrend des Takts umgelegt (%s -> %s) - %s fuer %s unterlassen",
+        "FOXdev: Hauptschalter waehrend des Takts umgelegt (%s -> %s) - %s fuer %s unterlassen",
         "ein" if aktiv_im_takt else "aus", "ein" if jetzt else "aus", service or "Schalten",
         (device or {}).get("name") or (device or {}).get("switch_entity_id") or "?",
     )
@@ -12666,14 +12666,14 @@ def hauptschalter_einschalten(
     if not switch_confirmed_off or not hauptschalter_frisch(besitzer, False, device, "turn_on"):
         return False
     if dry_run:
-        _LOGGER.info("[DRY RUN] FOXplugs would %s %s (%s) - Hauptschalter aus", "turn_on", name, entity_id)
+        _LOGGER.info("[DRY RUN] FOXdev would %s %s (%s) - Hauptschalter aus", "turn_on", name, entity_id)
         return True
     try:
         besitzer._hass.services.call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
     except Exception as fehler:  # noqa: BLE001 - nicht erledigt, der naechste Takt versucht es wieder
-        _LOGGER.warning("FOXplugs aus: %s liess sich nicht einschalten (%s) - neuer Versuch im naechsten Takt", name, fehler)
+        _LOGGER.warning("FOXdev aus: %s liess sich nicht einschalten (%s) - neuer Versuch im naechsten Takt", name, fehler)
         return False
-    _LOGGER.info("FOXplugs aus: %s eingeschaltet - ab jetzt Handbetrieb, FOXplugs schaltet diese Dose nicht mehr", name)
+    _LOGGER.info("FOXdev aus: %s eingeschaltet - ab jetzt Handbetrieb, FOXdev schaltet diese Dose nicht mehr", name)
     return True
 
 
@@ -12701,7 +12701,7 @@ def hauptschalter_vor_schritt(
         neu = hauptschalter_ein_felder(z, now_ts, grenze)
         store.set_device_state(device_key, **neu)
         _LOGGER.info(
-            "FOXplugs wieder ein: %s - Uebernahme: ein laufender Lauf laeuft weiter; die Sperre schaltet erst ab, wenn die Dose"
+            "FOXdev wieder ein: %s - Uebernahme: ein laufender Lauf laeuft weiter; die Sperre schaltet erst ab, wenn die Dose"
             " %.0f min am Stueck ruhig war (geleert: %s)", name, grenze,
             ", ".join(sorted(k for k in neu if k not in HAUPTSCHALTER_SPALTEN and z.get(k) is not None)) or "nichts",
         )
@@ -12711,13 +12711,13 @@ def hauptschalter_vor_schritt(
     if hauptschalter_zeile_ein(z):
         neu = hauptschalter_aus_felder(z, now_ts)
         _LOGGER.info(
-            "FOXplugs aus: %s im Handbetrieb (Zustand %s -> %s) - geleert: %s%s", name, z.get("state"), neu.get("state", z.get("state")),
+            "FOXdev aus: %s im Handbetrieb (Zustand %s -> %s) - geleert: %s%s", name, z.get("state"), neu.get("state", z.get("state")),
             ", ".join(sorted(k for k in neu if k not in HAUPTSCHALTER_SPALTEN and z.get(k) is not None)) or "nichts",
             f"; betriebsart {z.get('betriebsart')} endet mit dem Auftrag (betriebsart_nach_takt)" if z.get("betriebsart") else "",
         )
     elif z.get("manual_override") is not None:
         neu = {"manual_override": None}
-        _LOGGER.info("FOXplugs aus: Befehl %s fuer %s im Handbetrieb verworfen", z.get("manual_override"), name)
+        _LOGGER.info("FOXdev aus: Befehl %s fuer %s im Handbetrieb verworfen", z.get("manual_override"), name)
     if neu:
         store.set_device_state(device_key, **neu)
         z = {**z, **neu}
@@ -12782,7 +12782,7 @@ def handbetrieb_ergebnis(stored: dict[str, Any] | None, result: dict[str, Any]) 
     if nach in ("armed", "scheduled") or (nach == "running" and vorher != "running"):
         result.update(state="idle", scheduled_start_utc=None, scheduled_end_utc=None, powered_at=None, cycle_started_at=None,
                       below_baseline_since=None, **dict.fromkeys(HAUPTSCHALTER_AUFTRAG_FELDER))
-        _LOGGER.warning("FOXplugs aus: eine Zeile wollte im Handbetrieb nach %s - zurueck nach idle", nach)
+        _LOGGER.warning("FOXdev aus: eine Zeile wollte im Handbetrieb nach %s - zurueck nach idle", nach)
     return weg
 
 
@@ -12811,14 +12811,14 @@ def hauptschalter_nach_schritt(
             return dispatch
         result.update(hs_uebernahme_at=None, hs_uebernahme_min=None, hs_ruhe_seit=None, hs_ruhe_gesehen_at=None)
         _LOGGER.info(
-            "FOXplugs: %s - Uebernahme nach dem Wiedereinschalten beendet, die Dose war mindestens %.0f min am Stueck ruhig - %s", name,
+            "FOXdev: %s - Uebernahme nach dem Wiedereinschalten beendet, die Dose war mindestens %.0f min am Stueck ruhig - %s", name,
             _number(z.get("hs_uebernahme_min")) or 0.0,
             "die Sperre schaltet sie ab" if dispatch == "turn_off" else "ohne Aus der Sperre bleibt sie, wie sie ist (Hand-Sache)",
         )
         return dispatch
     weg = handbetrieb_ergebnis(z, result)
     if weg:
-        _LOGGER.info("FOXplugs aus (Handbetrieb): %s haette %s geschaltet - nicht geschaltet", name, weg)
+        _LOGGER.info("FOXdev aus (Handbetrieb): %s haette %s geschaltet - nicht geschaltet", name, weg)
     result.update(hauptschalter_ruhe_felder(z, result, switch_is_on, switch_confirmed_off, power_w, now_ts))
     return None
 

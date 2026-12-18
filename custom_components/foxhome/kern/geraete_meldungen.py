@@ -794,7 +794,7 @@ def _fertig_aktionen(w: _Arbeit, f: Fertigmeldung, ausloeser: str, daten: Any) -
     elif _bed(ausloeser == "knopf"):
         aktion = _default(_ga(d, "action"), "")
         if _bed(_in(aktion, ["FOXPLUGS_NICHT_TROCKNEN_" + _txt(objekt), "FOXPLUGS_DANACH_TROCKNEN_" + _txt(objekt)])):
-            w.notiere(f"{aut}: Knopf {aktion} an FOXplugs")
+            w.notiere(f"{aut}: Knopf {aktion} an FOXdev")
             w.ruf(aut, "foxcore", "foxplugs_befehl", lambda: {
                 "device_key": _v(geraet),
                 "befehl": _v("nicht_trocknen" if _txt(aktion).startswith("FOXPLUGS_NICHT_TROCKNEN_") else "trocknen")})
@@ -850,7 +850,7 @@ def _fertig_kette(w: _Arbeit, f: Fertigmeldung, daten: Any, objekt: Any, kette_t
     elif art == "verbraucht":
         mit = _ga(k, "mit")
         mit_text = (", zusammen mit " + ", ".join(_txt(x) for x in _iter(mit))) if mit else ""
-        text = f"FOXplugs zählt sie als mit im Trockner (Start {_txt(start)}{mit_text}). Falls nicht: Danach trocknen."
+        text = f"FOXdev zählt sie als mit im Trockner (Start {_txt(start)}{mit_text}). Falls nicht: Danach trocknen."
     elif art == "verfallen":
         text = f"Nass seit {_txt(nass)} – der Trockner hatte {_txt(_jint(_ga(k, 'frist_min')))} min Strom und ist wieder aus."
     else:
@@ -1016,7 +1016,7 @@ def _sperr_aktionen(w: _Arbeit, s: Sperrbildschirm, lauf: LaufSperr) -> None:
     else:
         zeile = "läuft"
     zeile = _vt(zeile)
-    kopf = _v(s.titel if s.titel else _default(_ga(g, "name"), "FOXplugs"))
+    kopf = _v(s.titel if s.titel else _default(_ga(g, "name"), "FOXdev"))
     beginn_zeit = _v(_jint(_as_ts(seit0, 0)) if beginn_bekannt else 0)
     alt_gilt = _v(alt != "" and trig != "start" and alt_zeit <= ausloesung and alt_zeit > ausloesung - KARTE_MAX_S
                   and (not beginn_bekannt or (beginn_zeit > 0 and alt_zeit >= beginn_zeit - BEGINN_SPIEL_S)))
@@ -1146,7 +1146,7 @@ def _anbieten_aktionen(w: _Arbeit, so: SonneMorgen) -> None:
             "title": _vt("Morgen Sonne: " + _txt(kwh).replace(".", ",") + " kWh Ueberschuss"),
             "message": _vt(f"Zwischen {_txt(ab)} und {_txt(bis)} kommt mehr Sonne, als das Haus braucht. Heute Abend einfuellen? "
                            "Druecke den Knopf, wenn du an der Maschine stehst: das Programm wird gewaehlt und die Dose hat 10 "
-                           "Minuten Strom. Du startest, FOXplugs haelt den Lauf und legt ihn morgen in die Sonne."),
+                           "Minuten Strom. Du startest, FOXdev haelt den Lauf und legt ihn morgen in die Sonne."),
             "data": {"tag": so.tag, "group": GRUPPE, "url": w.q.url, "actions": _v(knoepfe)}})
 
 
@@ -1253,9 +1253,9 @@ def _knopf_antwort(w: _Arbeit, so: SonneMorgen, v: Dict[str, Any]) -> None:
             w.melde(aut, h, lambda: {
                 "title": _vt(f"{_txt(name)}: bereit"),
                 "message": _vt((f"Programm {_txt(prog_name)} gewaehlt, die Dose hat 10 Minuten Strom - jetzt an der Maschine starten. "
-                                f"FOXplugs haelt den Lauf und legt ihn {_txt(tag_wort)} in die Sonne (ohne Sonne trotzdem tagsueber)."
+                                f"FOXdev haelt den Lauf und legt ihn {_txt(tag_wort)} in die Sonne (ohne Sonne trotzdem tagsueber)."
                                 if _dose(w.q, _txt(schluessel)) == "on" else
-                                f"Programm {_txt(prog_name)} - der Lauf ist schon gestartet; FOXplugs legt ihn {_txt(tag_wort)} in "
+                                f"Programm {_txt(prog_name)} - der Lauf ist schon gestartet; FOXdev legt ihn {_txt(tag_wort)} in "
                                 f"die Sonne (ohne Sonne trotzdem tagsueber).")
                                + (" Noch eine Maschine?" if len(knoepfe) > 0 else "")),
                 "data": {"tag": so.tag, "group": GRUPPE, "url": w.q.url, "actions": _v(knoepfe)}})

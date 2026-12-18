@@ -158,7 +158,7 @@ def _hauptschalter_override_pruefen(u: Umgebung, override: str | None) -> None:
     grund = G.hauptschalter_override_grund(aktiv, override)
     if grund is not None:
         raise DienstFehler(
-            f"override {override} abgelehnt: {grund} ({G.BEFEHL_GRUND_TEXTE.get(grund, grund)}) - im Handbetrieb schaltet FOXplugs nichts"
+            f"override {override} abgelehnt: {grund} ({G.BEFEHL_GRUND_TEXTE.get(grund, grund)}) - im Handbetrieb schaltet FOXdev nichts"
         )
 
 
@@ -310,7 +310,7 @@ def set_foxplugs_program(u: Umgebung, daten: dict[str, Any]) -> None:
     ergebnis, bekannt = _ausfuehren()
     if ergebnis == "unbekannt":
         raise DienstFehler(
-            f"'{device_key}' ist FOXplugs nicht bekannt - Schreibweise pruefen"
+            f"'{device_key}' ist FOXdev nicht bekannt - Schreibweise pruefen"
             " (die entity_id der Dose, Zeichen fuer Zeichen wie in HA)."
         )
     if ergebnis == "laeuft":
@@ -388,7 +388,7 @@ def foxplugs_befehl(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any]:
     )
     if geraet is None:
         raise DienstFehler(
-            f"'{device_key}' ist kein FOXplugs-Geraet - Schreibweise pruefen"
+            f"'{device_key}' ist kein FOXdev-Geraet - Schreibweise pruefen"
             " (die entity_id der Dose, Zeichen fuer Zeichen wie in HA)."
         )
     wahl_loeschen = befehl == "programm_waehlen" and "programm" in daten and not programm
@@ -408,7 +408,7 @@ def foxplugs_befehl(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any]:
             )
         if not G.programm_waehlbar(device_key, programm_id):
             raise DienstFehler(
-                f"'{programm}' ist fuer {device_key} ausgeblendet - erst in der FOXplugs-Programmpflege wieder einblenden"
+                f"'{programm}' ist fuer {device_key} ausgeblendet - erst in der FOXdev-Programmpflege wieder einblenden"
             )
     elif befehl == "programm_waehlen" and not wahl_loeschen:
         raise DienstFehler(
@@ -493,11 +493,11 @@ def foxplugs_befehl(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any]:
     ergebnis, grund, fruehester = _ausfuehren()
     if ergebnis == "keine_zeile":
         raise DienstFehler(
-            f"fuer '{device_key}' gibt es noch keine Geraetezeile - erst einen FOXplugs-Takt abwarten"
+            f"fuer '{device_key}' gibt es noch keine Geraetezeile - erst einen FOXdev-Takt abwarten"
         )
     if ergebnis == "ausgeblendet":
         raise DienstFehler(
-            f"'{programm}' ist fuer {device_key} ausgeblendet - erst in der FOXplugs-Programmpflege wieder einblenden"
+            f"'{programm}' ist fuer {device_key} ausgeblendet - erst in der FOXdev-Programmpflege wieder einblenden"
         )
     if ergebnis == "abgelehnt":
         zusatz = (
@@ -523,7 +523,7 @@ def set_foxplugs_sperre(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any]:
     geraete = G._parse_foxplugs_devices(G._foxplugs_config(entry).get("foxplugs_devices"))
     if not any(G.device_key_for(d) == device_key for d in geraete):
         raise DienstFehler(
-            f"'{device_key}' ist kein FOXplugs-Geraet - Schreibweise pruefen"
+            f"'{device_key}' ist kein FOXdev-Geraet - Schreibweise pruefen"
             " (die entity_id der Dose, Zeichen fuer Zeichen wie in HA)."
         )
     store = u.ablage()
@@ -552,7 +552,7 @@ def foxplugs_programm(u: Umgebung, daten: dict[str, Any]) -> dict[str, Any]:
     )
     if geraet is None:
         raise DienstFehler(
-            f"'{device_key}' ist kein FOXplugs-Geraet - Schreibweise pruefen"
+            f"'{device_key}' ist kein FOXdev-Geraet - Schreibweise pruefen"
             " (die entity_id der Dose, Zeichen fuer Zeichen wie in HA)."
         )
     zeitpunkt = dt_util.utcnow()
